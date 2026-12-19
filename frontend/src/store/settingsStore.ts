@@ -1,0 +1,53 @@
+import { useMemo } from 'react';
+import { create } from 'zustand';
+
+import type { RestaurantDetails } from '../data/menu';
+import { areaIn, buildTables, type AcCharge, type Area, type TableSetup } from '../data/tables';
+import { fromRestaurant, fromTableSetup, toAcCharge, toRestaurant, toTableSetup } from '../sync/convert';
+import { commit, useDocStore } from '../sync/docStore';
+import type { PosData, ServerBillSettings, ServerTableSetup } from '../sync/types';
+
+interface SettingsState {
+  /** Name, address and the other lines printed on the bill. */
+  restaurant: RestaurantDetails;
+  /** How many tables each room has. */
+  tables: TableSetup;
+  acCharge: AcCharge;
+  setRestaurant: (restaurant: RestaurantDetails) => void;
+  setTables: (tables: TableSetup, acCharge: AcCharge) => void;
+}
+
+// One object each, so "nothing saved yet" converts to the same result every time.
+const NO_BILL: ServerBillSettings = {};
+const NO_TABLES: ServerTableSetup = {};
+
+function fromDoc(data: PosData) {
+  const setup = data.tableSetup ?? NO_TABLES;
+  return { restaurant: toRestaurant(data.billSettings ?? NO_BILL), tables: toTableSetup(setup), acCharge: toAcCharge(setup) };
+}
+
+/** Changed in Settings, shared by every device. Starts from `data/menu.ts` and `data/tables.ts`. */
+export const useSettingsStore = create<SettingsState>()(() => ({
+  ...fromDoc(useDocStore.getState().data),
+  setRestaurant: (restaurant) => commit((d) => ({ billSettings: fromRestaurant(restaurant, d.billSettings) })),
+  setTables: (tables, acCharge) =>
+    // The total is also kept in `tableCount`, which older versions of the app read.
+    commit(() => ({ tableSetup: fromTableSetup(tables, acCharge), tableCount: tables.nonac + tables.ac })),
+}));
+
+useDocStore.subscribe((s, before) => {
+  if (s.data.tableSetup !== before.data.tableSetup || s.data.billSettings !== before.data.billSettings) {
+    useSettingsStore.setState(fromDoc(s.data));
+  }
+});
+
+export const useRestaurant = () => useSettingsStore((s) => s.restaurant);
+
+export function useTables() {
+  const setup = useSettingsStore((s) => s.tables);
+  return useMemo(() => buildTables(setup), [setup]);
+}
+
+export const areaOf = (table: number): Area => areaIn(useSettingsStore.getState().tables, table) ?? 'nonac';
+
+export const tableExists = (table: number) => areaIn(useSettingsStore.getState().tables, table) != null;

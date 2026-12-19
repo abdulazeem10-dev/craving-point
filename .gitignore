@@ -1,0 +1,20 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+.vercel/
+.DS_Store
+
+# build outputs / media / local config
+*.apk
+*.aab
+*.mp4
+*.mov
+local.properties
+mobile/android/
+mobile/ios/
+.expo/
+.vscode/
+.claude/
+.impeccable/

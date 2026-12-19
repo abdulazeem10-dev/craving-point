@@ -1,0 +1,54 @@
+name: Build with EAS
+
+# Builds the Android app (APK) on Expo's servers after every push to main.
+# Needs the repository secret EXPO_TOKEN.
+# The APK is at the bottom of the finished run, under Artifacts, and on expo.dev.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eas-build
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Install EAS CLI
+        run: npm install -g eas-cli@28
+      # Finds the project in the token's Expo account, or creates it the first time.
+      - name: Link the Expo project
+        run: eas init --force --non-interactive
+      - name: Build the APK
+        shell: bash
+        run: |
+          if ! eas build --platform android --profile apk --non-interactive --json 2>&1 >"$RUNNER_TEMP/build.json" | tee "$RUNNER_TEMP/build.log"; then
+            reason=$(sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/build.log" | grep -v '^\s*$' | tail -n 15 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=EAS build failed::$reason"
+            exit 1
+          fi
+      - name: Download the APK
+        run: |
+          url=$(jq -er '.[0].artifacts.applicationArchiveUrl' "$RUNNER_TEMP/build.json")
+          curl -fL --retry 3 -o al-farooq-pos.apk "$url"
+          unzip -l al-farooq-pos.apk | grep -q AndroidManifest.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: al-farooq-app-eas
+          path: al-farooq-pos.apk
+          if-no-files-found: error
