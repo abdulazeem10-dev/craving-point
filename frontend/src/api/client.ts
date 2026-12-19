@@ -1,10 +1,7 @@
 import { useLockStore } from '../store/lockStore';
 
-/**
- * Where the restaurant's data lives. `EXPO_PUBLIC_API_URL` (in `.env` or in the host's settings) points a build
- * at another server; without it the app uses the live one.
- */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://craving-point-backend.onrender.com').replace(/\/+$/, '');
+/** Craving Point's live Render API. */
+export const API_URL = 'https://craving-point-backend.onrender.com';
 
 /** `status` tells a refusal (4xx) from being offline (0) or a server that is down (5xx). */
 export class ApiError extends Error {
