@@ -113,6 +113,7 @@ export function lineSubLabel(l: Line): string {
   if (l.styleLabel) parts.push(l.styleLabel);
   if (l.sizeLabel) parts.push(l.sizeLabel);
   else if (l.size && l.size !== 'regular') parts.push(l.size[0].toUpperCase() + l.size.slice(1));
+  if (Array.isArray(l.addOns) && l.addOns.length) parts.push(`+ ${l.addOns.map((x: any) => x.name).join(', ')}`);
   parts.push(`${money(l.price)} each`);
   return parts.join(' · ');
 }
@@ -161,7 +162,8 @@ export function mergeCartLine(lines: Line[], newLine: Line) {
       l.menuItemId === newLine.menuItemId &&
       String(l.variant || '') === String(newLine.variant || '') &&
       String(l.size || '') === String(newLine.size || '') &&
-      String(l.style || '') === String(newLine.style || '')
+      String(l.style || '') === String(newLine.style || '') &&
+      (l.addOns || []).map((x: any) => x.id).sort().join(',') === (newLine.addOns || []).map((x: any) => x.id).sort().join(',')
   );
   if (existing) {
     const next = Math.min(99, lineQty(existing) + lineQty(newLine));

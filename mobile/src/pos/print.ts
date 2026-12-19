@@ -101,7 +101,8 @@ export function buildReceiptText(o: Order, width = 32, forPrinter = false): stri
   out.push(dash);
   out.push(leftRight('QTY ITEM', 'AMT', width));
   for (const l of o.items || []) {
-    const name = T(lineDisplayName(l) + (l.sizeLabel ? ` (${l.sizeLabel})` : ''));
+    const extras = Array.isArray(l.addOns) && l.addOns.length ? ` + ${l.addOns.map((x: any) => x.name).join(', ')}` : '';
+    const name = T(lineDisplayName(l) + (l.sizeLabel ? ` (${l.sizeLabel})` : '') + extras);
     const amt = String(Number(lineTotal(l)));
     const qty = String(lineQty(l));
     const nameWidth = width - qty.length - 1 - amt.length - 1;

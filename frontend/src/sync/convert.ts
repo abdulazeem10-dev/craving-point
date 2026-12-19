@@ -207,7 +207,7 @@ const matchKey = (d: ServerDish) => {
 };
 
 export const isLegacySeedDish = (d: ServerDish): boolean =>
-  LEGACY_POS_MENU_IDS.has(String(d.id)) || /^(?:AF|HG)\d+$/i.test(String(d.id));
+  LEGACY_POS_MENU_IDS.has(String(d.id)) || /^(?:AF|CP|HG)\d+$/i.test(String(d.id));
 
 export interface WebsiteMenuPlan {
   menu: ServerDish[];

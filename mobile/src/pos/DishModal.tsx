@@ -56,6 +56,7 @@ function DishSheet({ item, dishModal, data, close }: { item: any; dishModal: Non
   const [size, setSize] = useState(() => firstSize(item));
   const [style, setStyle] = useState('dry');
   const [qty, setQty] = useState(1);
+  const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
 
   const target = dishModal.target;
   const variants = itemVariants(item);
@@ -67,7 +68,9 @@ function DishSheet({ item, dishModal, data, close }: { item: any; dishModal: Non
   const hasFull = vp.full != null;
   const showSizes = hasHalf || hasFull;
   const activeSize = showSizes ? (size === 'half' && hasHalf ? 'half' : hasFull ? 'full' : 'half') : 'regular';
-  const unitPrice = activeSize === 'half' ? Number(vp.half) : activeSize === 'full' ? Number(vp.full) : Number(vp.price ?? item.price ?? 0);
+  const baseUnitPrice = activeSize === 'half' ? Number(vp.half) : activeSize === 'full' ? Number(vp.full) : Number(vp.price ?? item.price ?? 0);
+  const addOns = (item.addOns || []).filter((x: any) => selectedAddOns.includes(x.id));
+  const unitPrice = baseUnitPrice + addOns.reduce((sum: number, x: any) => sum + Number(x.price || 0), 0);
   const displayTitle =
     variant.label && !item.hideVariantSelector && !String(item.name || '').toLowerCase().includes(variant.label.toLowerCase())
       ? `${variant.label} ${item.name}`
@@ -92,7 +95,8 @@ function DishSheet({ item, dishModal, data, close }: { item: any; dishModal: Non
       style: styleOpt ? styleOpt.key : '',
       styleLabel: styleOpt ? styleOpt.label : '',
       size: activeSize,
-      sizeLabel: activeSize === 'half' ? 'Half' : activeSize === 'full' ? 'Full' : '',
+      sizeLabel: activeSize === 'half' ? (variant.halfLabel || 'Half') : activeSize === 'full' ? (variant.fullLabel || 'Full') : '',
+      ...(addOns.length ? { addOns } : {}),
       price: unitPrice,
       quantity: qty,
       qty,
@@ -185,14 +189,37 @@ function DishSheet({ item, dishModal, data, close }: { item: any; dishModal: Non
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {hasHalf && (
                 <TouchableOpacity style={pill(activeSize === 'half')} onPress={() => setSize('half')}>
-                  <Text style={pillText(activeSize === 'half')}>Half ₹{Number(vp.half)}</Text>
+                  <Text style={pillText(activeSize === 'half')}>{variant.halfLabel || 'Half'} ₹{Number(vp.half)}</Text>
                 </TouchableOpacity>
               )}
               {hasFull && (
                 <TouchableOpacity style={pill(activeSize === 'full')} onPress={() => setSize('full')}>
-                  <Text style={pillText(activeSize === 'full')}>Full ₹{Number(vp.full)}</Text>
+                  <Text style={pillText(activeSize === 'full')}>{variant.fullLabel || 'Full'} ₹{Number(vp.full)}</Text>
                 </TouchableOpacity>
               )}
+            </View>
+          </>
+        )}
+
+        {!!item.addOns?.length && (
+          <>
+            <Text style={label}>EXTRAS</Text>
+            <View style={{ gap: 8 }}>
+              {item.addOns.map((option: any) => {
+                const selected = selectedAddOns.includes(option.id);
+                return (
+                  <TouchableOpacity
+                    key={option.id}
+                    onPress={() => setSelectedAddOns((current) => selected ? current.filter((id) => id !== option.id) : [...current, option.id])}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: selected }}
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: selected ? C.red : C.border, borderRadius: 10, backgroundColor: selected ? C.redSoft : C.card }}
+                  >
+                    <Text style={{ fontFamily: selected ? Fonts.semiBold : Fonts.medium, fontSize: 13, color: C.ink }}>{option.name}</Text>
+                    <Text style={{ fontFamily: Fonts.semiBold, fontSize: 13, color: selected ? C.red : C.muted }}>{selected ? '✓ ' : '+ '}{money(option.price)}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </>
         )}

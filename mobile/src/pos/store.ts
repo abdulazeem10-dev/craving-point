@@ -191,7 +191,9 @@ export const usePos = create<PosStore>()((set, get) => ({
         syncBase = c.syncBase || null;
         // a file without a sync position comes from the version that kept data only on the phone
         migratePending = !c.syncBase;
-        set((st) => ({ data: c.data, profile: c.profile || {}, loaded: true, loading: false, pendingSync: Boolean(c.pendingSync) || migratePending, rev: st.rev + 1 }));
+        const cached = normalizeState(c.data);
+        const menuChanged = JSON.stringify(cached.menu) !== JSON.stringify(c.data.menu || []);
+        set((st) => ({ data: cached, profile: c.profile || {}, loaded: true, loading: false, pendingSync: Boolean(c.pendingSync) || migratePending || menuChanged, rev: st.rev + 1 }));
       }
     }
 

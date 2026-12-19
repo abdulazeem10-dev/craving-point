@@ -232,7 +232,7 @@ export default function OrderPopup() {
                 </View>
                 <Text style={{ fontFamily: Fonts.regular, fontSize: 12, color: C.muted, marginTop: 2 }}>
                   {lineQty(l)} × {money(l.price)}
-                  {l.sizeLabel ? ` · ${l.sizeLabel}` : ''}
+                  {l.sizeLabel ? ` · ${l.sizeLabel}` : ''}{Array.isArray(l.addOns) && l.addOns.length ? ` Â· ${l.addOns.map((x: any) => x.name).join(', ')}` : ''}
                 </Text>
               </View>
               <Text style={{ fontFamily: Fonts.bold, fontSize: 14, color: C.ink }}>{money(lineTotal(l))}</Text>

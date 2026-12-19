@@ -1,6 +1,6 @@
 import { useTrialLock } from '../store/trialLockStore';
 
-const API_URL = 'https://al-farooq-pos-backend-uck2.onrender.com';
+const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://craving-point-backend.onrender.com').replace(/\/+$/, '');
 
 // The server (free hosting) falls asleep when idle and takes up to a minute to wake. Calling this as soon as the
 // login screen opens wakes it while the user is still typing.
