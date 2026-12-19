@@ -11,7 +11,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://al-farooq-pos-backend-uck2.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://craving-point-backend.onrender.com"
       }
     }
   }
