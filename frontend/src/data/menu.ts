@@ -1,4 +1,5 @@
 import type { ImageSourcePropType } from 'react-native';
+import { WEBSITE_CATEGORIES, WEBSITE_MENU } from './websiteMenu';
 
 /* ------------------------------------------------------------------
  * Restaurant details and menu.
@@ -31,7 +32,7 @@ export const RESTAURANT: RestaurantDetails = {
 
 /** Sections with their own drawing and place in the list. */
 export type KnownCategory =
-  | 'combo-offers' | 'waffle' | 'chocolate-bowl' | 'pan-cake' | 'brownie'
+  | 'combos' | 'combo-offers' | 'waffle' | 'chocolate-bowl' | 'pan-cake' | 'brownie'
   | 'craving-special' | 'bombolone' | 'churro' | 'cake' | 'beverages'
   | 'burgers' | 'rolls' | 'starters' | 'main-course' | 'shawarma-bowls' | 'momos'
   | 'rice' | 'noodles' | 'soup' | 'dishes' | 'chopsuey' | 'springroll' | 'kepsa' | 'drinks' | 'extras' | 'water';
@@ -45,22 +46,7 @@ export interface Category {
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'combo-offers', label: 'Combo Offers' },
-  { id: 'waffle', label: 'Waffle' },
-  { id: 'chocolate-bowl', label: 'Chocolate Bowl' },
-  { id: 'pan-cake', label: 'Pan Cake' },
-  { id: 'brownie', label: 'Brownie' },
-  { id: 'craving-special', label: 'Craving Special' },
-  { id: 'bombolone', label: 'Bombolone' },
-  { id: 'churro', label: 'Churro' },
-  { id: 'cake', label: 'Cake' },
-  { id: 'beverages', label: 'Beverages' },
-  { id: 'burgers', label: 'Burgers' },
-  { id: 'rolls', label: 'Rolls' },
-  { id: 'starters', label: 'Starters' },
-  { id: 'main-course', label: 'Main Course' },
-  { id: 'shawarma-bowls', label: 'Shawarma Bowls' },
-  { id: 'momos', label: 'Momos' },
+  ...WEBSITE_CATEGORIES,
 ];
 
 /** veg / egg / nonveg are the food types (veg can be relabelled, e.g. Paneer); regular = no type. */
@@ -84,11 +70,22 @@ export interface Price {
 
 export type ListPrices = Record<PriceList, Price>;
 
+export interface MenuAddOn {
+  id: string;
+  name: string;
+  price: number;
+}
+
 export interface MenuItem {
   id: string;
   name: string;
   category: CategoryId;
   prices: Partial<Record<VariantKey, ListPrices>>;
+  /** POS description copied from the public menu. */
+  description?: string;
+  addOns?: MenuAddOn[];
+  /** Website option names shown in place of the POS Half / Full labels. */
+  sizeLabels?: Partial<Record<SizeKey, string>>;
   /** Override how a type is named for this item, e.g. veg → 'Paneer'. */
   labels?: Partial<Record<VariantKey, string>>;
   /** Offer Dry / Gravy. */
@@ -133,123 +130,34 @@ const BILL_PREFIX: Record<VariantKey, string> = {
   regular: '',
 };
 
-/** Website prices shown for single-size items. */
-const one = (std: number, ac: number = std): ListPrices => ({ std: { full: std }, ac: { full: ac } });
+export const MENU_REVISION = 2;
 
-type Prices = MenuItem['prices'];
-type Extra = Partial<Pick<MenuItem, 'labels' | 'styles' | 'priceTitle' | 'billName' | 'hideType'>>;
-const item = (id: string, name: string, category: CategoryId, prices: Prices, extra: Extra = {}): MenuItem => ({
-  id,
-  name,
-  category,
-  prices,
-  ...extra,
+/** The POS catalog follows the live Craving Point website menu. */
+export const MENU: MenuItem[] = WEBSITE_MENU.map((entry) => {
+  const options = entry.priceVariants;
+  const sized = options.length >= 2;
+  const price: Price = sized
+    ? { half: options[0].price, full: options[1].price }
+    : { full: options[0]?.price ?? entry.price };
+  const variant: VariantKey = entry.diet === 'Veg' ? 'veg' : 'nonveg';
+  const listPrices: ListPrices = { std: price, ac: { ...price } };
+  const prices: MenuItem['prices'] = {};
+  prices[variant] = listPrices;
+  const item: MenuItem = {
+    id: entry.id,
+    name: entry.name,
+    category: entry.category as CategoryId,
+    description: entry.description,
+    prices,
+    hideType: true,
+    image: { uri: entry.image },
+  };
+  if (sized) item.sizeLabels = { half: options[0].label, full: options[1].label };
+  if (entry.addOns.length) item.addOns = entry.addOns;
+  if (!entry.available) item.soldOut = true;
+  if (entry.favorite) item.favorite = true;
+  return item;
 });
-
-export const MENU: MenuItem[] = [
-  ...[
-    ['waffle-chocolate-classic', 'Waffle Chocolate Classic', 'waffle', 45],
-    ['waffle-dark-white', 'Waffle Dark & White Chocolate', 'waffle', 65],
-    ['waffle-dark-delight', 'Waffle Dark Delight', 'waffle', 70],
-    ['waffle-triple-chocolate', 'Triple Chocolate Waffle', 'waffle', 80],
-    ['waffle-almond', 'Almond Chocolate Waffle', 'waffle', 95],
-    ['waffle-brownie', 'Brownie Chocolate Waffle', 'waffle', 65],
-    ['waffle-ice-cream', 'Ice Cream Chocolate Waffle', 'waffle', 85],
-    ['waffle-vanilla', 'Vanilla Chocolate Waffle', 'waffle', 85],
-    ['waffle-sandwich', 'Waffle Chocolate Sandwich', 'waffle', 100],
-    ['waffle-sandwich-ice-cream', 'Waffle Sandwich with Ice Cream', 'waffle', 120],
-    ['waffle-sandwich-triple', 'Waffle Sandwich (Triple Chocolate)', 'waffle', 130],
-    ['waffle-sandwich-full-stack', 'Waffle Sandwich, Ice Cream & Triple Chocolate', 'waffle', 150],
-    ['waffle-kitkat', 'Kit Kat Waffle', 'waffle', 70],
-    ['waffle-oreo', 'Oreo Waffle', 'waffle', 75],
-    ['waffle-ferrero', 'Ferrero Rocher Waffle', 'waffle', 160],
-    ['waffle-biscoff', 'Biscoff Waffle', 'waffle', 100],
-    ['waffle-pistachio', 'Waffle Pistachio', 'waffle', 85],
-    ['waffle-cake-overloaded', 'Waffle Cake (Overloaded)', 'waffle', 250],
-    ['bowl-chocolate-classic', 'Chocolate Classic Bowl', 'chocolate-bowl', 90],
-    ['bowl-dark-chocolate', 'Dark Chocolate Bowl', 'chocolate-bowl', 110],
-    ['bowl-triple-chocolate', 'Triple Chocolate Bowl', 'chocolate-bowl', 120],
-    ['bowl-milkst-chocolate', 'Milkst Chocolate Bowl', 'chocolate-bowl', 150],
-    ['bowl-dark-delight', 'Dark Delight Bowl', 'chocolate-bowl', 100],
-    ['bowl-roasted-almond', 'Roasted Almond Classic Bowl', 'chocolate-bowl', 110],
-    ['bowl-kitkat', 'KitKat Bowl', 'chocolate-bowl', 110],
-    ['bowl-oreo', 'Oreo Bowl', 'chocolate-bowl', 110],
-    ['bowl-strawberry-spread', 'Strawberry Spread Bowl', 'chocolate-bowl', 100],
-    ['bowl-ferrero', 'Ferrero Rocher Bowl', 'chocolate-bowl', 150],
-    ['bowl-biscoff', 'Biscoff Bowl', 'chocolate-bowl', 150],
-    ['brownie-bite-bowl-classic', 'Chocolate Brownie Bite (Bowl) Classic', 'brownie', 150],
-    ['waffle-sundae', 'Waffle Sundae', 'craving-special', 250],
-    ['combo-chicken-fries-chocolate', 'Chicken Fries & Chocolate Combo', 'combo-offers', 200],
-    ['combo-khubus-shawarma-10', '10 Khubus Shawarma Combo', 'combo-offers', 500],
-    ['combo-kitkat-bowls', 'KitKat Large Bowl Combo', 'combo-offers', 300],
-    ['combo-classic-chocolate-waffle', 'Classic Chocolate & Waffle Combo', 'combo-offers', 180],
-    ['combo-five-chocolate-bowls', 'Five Chocolate Bowls Combo', 'combo-offers', 630],
-    ['veg-burger', 'Veg Burger', 'burgers', 129],
-    ['double-cheese-burger', 'Double Cheese Burger', 'burgers', 189],
-    ['chicken-roll', 'Chicken Roll', 'rolls', 109],
-    ['chicken-shawarma', 'Chicken Shawarma', 'rolls', 120],
-    ['llb-chicken-shawarma', 'LLB Chicken Shawarma Loaded', 'rolls', 150],
-    ['chilli-fries', 'Chilli Fries', 'starters', 119],
-    ['paneer-sandwich', 'Paneer Sandwich', 'starters', 149],
-    ['pan-cake-classic', 'Pan Cake Classic', 'pan-cake', 45],
-    ['pan-cake-dark-white', 'Pan Cake Dark & White', 'pan-cake', 65],
-    ['pan-cake-dark-delight', 'Pan Cake Dark Delight', 'pan-cake', 70],
-    ['pan-cake-stick', 'Pan Cake Stick', 'pan-cake', 50],
-    ['pan-cake-bowl', 'Pan Cake Bowl', 'pan-cake', 95],
-    ['pan-cake-triple-chocolate', 'Triple Chocolate Pan Cake', 'pan-cake', 100],
-    ['pan-cake-roasted-almond', 'Roasted Almond Pan Cake', 'pan-cake', 110],
-    ['pan-cake-biscoff', 'Biscoff Pan Cake', 'pan-cake', 120],
-    ['pan-cake-overloaded', 'Over Load Pan Cake', 'pan-cake', 220],
-    ['pan-cake-crepe', 'Crepe Pan Cake', 'pan-cake', 120],
-    ['brownie-oreo-bite', 'Oreo Brownie Bite', 'brownie', 180],
-    ['brownie-kitkat-bite', 'KitKat Brownie Bite', 'brownie', 165],
-    ['brownie-triple-chocolate-bite', 'Triple Chocolate Brownie Bite', 'brownie', 160],
-    ['brownie-ferrero-bite', 'Ferrero Rocher Bite', 'brownie', 200],
-    ['brownie-bite-overloaded', 'Brownie Bite Over Loaded', 'brownie', 180],
-    ['brownie-kitkat-tub', 'KitKat Brownie Tub', 'brownie', 280],
-    ['sundae-oreo', 'Oreo Sundae', 'craving-special', 280],
-    ['sundae-kitkat', 'Kit Kat Sundae', 'craving-special', 260],
-    ['sundae-pancake', 'Pan Cake Sundae', 'craving-special', 250],
-    ['sundae-brownie', 'Brownie Sundae', 'craving-special', 280],
-    ['bombolone-classic', 'Bombolone (Classic Chocolate)', 'bombolone', 120],
-    ['bombolone-triple', 'Bombolone (Triple Chocolate)', 'bombolone', 150],
-    ['churro-classic', 'Churro (Classic Chocolate)', 'churro', 90],
-    ['churro-triple', 'Churro (Triple Chocolate)', 'churro', 150],
-    ['churro-cake', 'Churro Cake', 'churro', 120],
-    ['biscoff-cake', 'Biscoff Cake', 'cake', 150],
-    ['cold-coffee', 'Cold Coffee', 'beverages', 99],
-    ['veg-noodles', 'Veg Noodles', 'main-course', 159],
-    ['classic-thali', 'Classic Thali', 'main-course', 259],
-    ['chicken-bowl', 'Chicken Bowl', 'rice', 179],
-    ['chicken-nachos-shawarma-bowl', 'Chicken Nachos Shawarma Bowl', 'shawarma-bowls', 250],
-    ['chicken-lays-shawarma-bowl', 'Chicken Lays Shawarma Bowl', 'shawarma-bowls', 250],
-    ['chicken-kurkure-shawarma-bowl', 'Chicken Kurkure Shawarma Bowl', 'shawarma-bowls', 250],
-    ['chicken-cheese-loaded-bowl', 'Chicken Cheese Loaded Bowl', 'shawarma-bowls', 250],
-    ['chicken-chatpatta-shawarma-bowl', 'Chicken Chatpatta Shawarma Bowl', 'shawarma-bowls', 150],
-    ['chicken-malai-cheese-bowl', 'Chicken Malai Cheese Bowl', 'shawarma-bowls', 150],
-    ['chicken-cheese-tandoori-bowl', 'Chicken Cheese Tandoori Bowl', 'shawarma-bowls', 150],
-    ['chicken-cheese-bbq-bowl', 'Chicken Cheese BBQ Bowl', 'shawarma-bowls', 150],
-    ['chicken-fries-bowl', 'Chicken Fries Bowl', 'shawarma-bowls', 110],
-    ['bbq-shawarma-bowl', 'BBQ Shawarma Bowl', 'shawarma-bowls', 150],
-    ['chicken-cheese-shawarma-bowl', 'Chicken Cheese Shawarma Bowl', 'shawarma-bowls', 150],
-    ['chicken-tandoori-shawarma-bowl', 'Chicken Tandoori Shawarma Bowl', 'shawarma-bowls', 150],
-    ['chicken-steam-momo', 'Chicken Steam Momo', 'momos', 70],
-    ['chicken-fry-momo', 'Chicken Fry Momo', 'momos', 80],
-    ['chicken-boom-boom-momo', 'Chicken Boom Boom Yellow Sauce Momo', 'momos', 120],
-    ['chicken-steam-tandoori-momo', 'Chicken Steam Tandoori Sauce Momo', 'momos', 120],
-    ['chicken-chatpata-steam-momo', 'Chicken Chatpata Steam Momo', 'momos', 120],
-    ['chicken-cheese-white-sauce-momo', 'Chicken Cheese White Pasta Sauce Momo', 'momos', 120],
-    ['combo-shawarma-snack-buy-five', 'Shawarma Snack Combo — Buy 5 Get 1 Free', 'combo-offers', 700],
-    ['combo-chicken-lover', 'Chicken Lover’s Combo', 'combo-offers', 370],
-    ['combo-classic-biscoff-ferrero', 'Classic, Biscoff & Ferrero Combo', 'combo-offers', 400],
-    ['combo-chicken-fries-buy-five', 'Chicken Fries Combo — Buy 5 Get 1 Free', 'combo-offers', 1000],
-    ['combo-shawarma-waffle-pancake', 'Shawarma, Waffle & Pancake Combo', 'combo-offers', 220],
-  ].map(([id, name, category, price]) => {
-    const isNonVeg = String(category) === 'shawarma-bowls' || String(category) === 'momos' ||
-      ['combo-chicken-fries-chocolate', 'combo-khubus-shawarma-10', 'chicken-roll', 'chicken-shawarma', 'llb-chicken-shawarma', 'chicken-bowl', 'combo-shawarma-snack-buy-five', 'combo-chicken-lover', 'combo-chicken-fries-buy-five', 'combo-shawarma-waffle-pancake', 'double-cheese-burger'].includes(String(id));
-    return item(String(id), String(name), String(category), { [isNonVeg ? 'nonveg' : 'veg']: one(Number(price)) }, { hideType: true });
-  }),
-];
 
 /* ---------------- helpers ---------------- */
 

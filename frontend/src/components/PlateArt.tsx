@@ -288,7 +288,7 @@ export function CategoryIcon({
           <Path d="M17 4.8a1.2 1.2 0 102 1.4" {...s} />
         </>
       )}
-      {category === 'drinks' && (
+        {(category === 'drinks' || category === 'beverages') && (
         <>
           <Path d="M6.5 6h11l-1.4 13.3a1.9 1.9 0 01-1.9 1.7H9.8a1.9 1.9 0 01-1.9-1.7L6.5 6z" {...s} />
           <Path d="M7 10.5h10" {...s} />

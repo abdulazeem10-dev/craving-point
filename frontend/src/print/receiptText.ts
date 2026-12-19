@@ -45,8 +45,10 @@ function wrap(text: string, width: number): string[] {
 
 /** "Ch. Manchurian Gravy (Half)" */
 export function lineName(l: CartLine): string {
-  const name = l.styleLabel ? `${l.billName} ${l.styleLabel}` : l.billName;
-  return l.sizeLabel ? `${name} (${l.sizeLabel})` : name;
+  const base = l.styleLabel ? `${l.billName} ${l.styleLabel}` : l.billName;
+  const sized = l.sizeLabel ? `${base} (${l.sizeLabel})` : base;
+  const extras = (l.addOns ?? []).map((x) => x.name);
+  return extras.length ? `${sized} + ${extras.join(', ')}` : sized;
 }
 
 /** "Paid by Cash", "Paid: Cash 200, UPI 150", "Not paid". Nothing while a table is still open. */

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { MenuItem } from '../data/menu';
-import { fromItem, planPrintedMenu, toItem } from '../sync/convert';
+import { fromItem, planWebsiteMenu, toItem } from '../sync/convert';
 import { commit, useDocStore } from '../sync/docStore';
 import type { ServerDish } from '../sync/types';
 
@@ -12,8 +12,8 @@ interface MenuState {
   removeItem: (id: string) => void;
   toggleSoldOut: (id: string) => void;
   toggleFavorite: (id: string) => void;
-  /** Brings names that are on the printed menu to its prices and adds what is missing. Removes nothing. */
-  applyPrintedMenu: () => void;
+  /** Syncs the current Craving Point website catalog and removes obsolete built-in dishes. */
+  applyWebsiteMenu: () => void;
 }
 
 /** Id for a dish added in the app. */
@@ -34,7 +34,7 @@ export const useMenuStore = create<MenuState>()(() => ({
   removeItem: (id) => commit((data) => ({ menu: data.menu.filter((d) => d.id !== id) })),
   toggleSoldOut: (id) => saveDish(id, (d) => ({ ...d, available: d.available === false })),
   toggleFavorite: (id) => saveDish(id, (d) => ({ ...d, favorite: !d.favorite })),
-  applyPrintedMenu: () => commit((data) => ({ menu: planPrintedMenu(data.menu).menu })),
+  applyWebsiteMenu: () => commit((data) => ({ menu: planWebsiteMenu(data.menu).menu })),
 }));
 
 useDocStore.subscribe((s, before) => {

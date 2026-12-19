@@ -2,6 +2,7 @@ import {
   CATEGORIES,
   DEFAULT_VARIANT_LABELS,
   MENU,
+  MENU_REVISION,
   RESTAURANT,
   plainName,
   variantLabel,
@@ -31,6 +32,7 @@ import type {
   ServerTableSetup,
   ServerVariant,
 } from './types';
+import { LEGACY_POS_MENU_IDS } from '../data/legacyMenuIds';
 
 /* ------------------------------------------------------------------
  * Between the saved data (`types.ts`) and the shapes the screens use.
@@ -111,8 +113,16 @@ export const toItem = memo((d: ServerDish): MenuItem => {
     prices[key] = toPrices(v);
     if (key !== 'regular' && v.label && v.label !== DEFAULT_VARIANT_LABELS[key]) labels[key] = v.label;
   }
+  const sizeLabels: NonNullable<MenuItem['sizeLabels']> = {};
+  for (const v of variants) {
+    if (v.halfLabel) sizeLabels.half = v.halfLabel;
+    if (v.fullLabel) sizeLabels.full = v.fullLabel;
+  }
   const soldFor = Array.isArray(d.channels) ? KINDS.filter((k) => d.channels!.includes(CHANNEL[k])) : [];
   const item: MenuItem = { id: text(d.id), name: text(d.name), category: toCategory(d.category), prices };
+  if (d.description) item.description = text(d.description);
+  if (Array.isArray(d.addOns) && d.addOns.length) item.addOns = d.addOns;
+  if (sizeLabels.half || sizeLabels.full) item.sizeLabels = sizeLabels;
   if (Object.keys(labels).length > 0) item.labels = labels;
   if (d.styles) item.styles = true;
   if (d.priceTitle) item.priceTitle = true;
@@ -146,6 +156,8 @@ export function fromItem(item: MenuItem, old?: ServerDish): ServerDish {
       half: std.half ?? null,
       full: sized ? std.full : null,
       price: sized ? null : std.full,
+      halfLabel: item.sizeLabels?.half,
+      fullLabel: item.sizeLabels?.full,
       acHalf: ac.half ?? null,
       acFull: sized ? ac.full : null,
       acPrice: sized ? null : ac.full,
@@ -159,6 +171,8 @@ export function fromItem(item: MenuItem, old?: ServerDish): ServerDish {
     id: item.id,
     name: item.name,
     category: fromCategory(item.category),
+    description: item.description ?? old?.description,
+    addOns: item.addOns ?? old?.addOns,
     diet: keys.every((v) => DIET[v] === 'Veg') ? 'Veg' : 'Non-Veg',
     price: lowest('std'),
     acPrice: lowest('ac'),
@@ -172,6 +186,7 @@ export function fromItem(item: MenuItem, old?: ServerDish): ServerDish {
     shortCode: item.shortCode || undefined,
     channels: item.soldFor?.map((k) => CHANNEL[k]),
     image: photo?.uri,
+    menuRev: MENU_REVISION,
   };
   // Left out instead of saved as "undefined", so an unchanged dish stays exactly the same.
   for (const k of Object.keys(dish)) if (dish[k] === undefined) delete dish[k];
@@ -182,44 +197,75 @@ export function fromItem(item: MenuItem, old?: ServerDish): ServerDish {
 const savedName = (m: MenuItem): MenuItem =>
   m.priceTitle ? { ...m, name: `${m.name} (₹${m.prices.regular?.std.full ?? 0})` } : m;
 
-/** The printed menu (`data/menu.ts`), as a new restaurant starts with it. */
-export const printedMenu = (): ServerDish[] => MENU.map((m) => fromItem(savedName(m)));
+/** Website menu (`data/menu.ts`), used when a new restaurant starts or upgrades its catalog. */
+export const websiteMenu = (): ServerDish[] => MENU.map((m) => fromItem(savedName(m)));
 
-const matchKey = (d: ServerDish) => `${toCategory(d.category)}|${d.name.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+const matchKey = (d: ServerDish) => {
+  const category = toCategory(d.category);
+  const canonicalCategory = category === 'combo-offers' ? 'combos' : category;
+  return `${canonicalCategory}|${d.name.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+};
 
-export interface PrintedMenuPlan {
+export const isLegacySeedDish = (d: ServerDish): boolean =>
+  LEGACY_POS_MENU_IDS.has(String(d.id)) || /^(?:AF|HG)\d+$/i.test(String(d.id));
+
+export interface WebsiteMenuPlan {
   menu: ServerDish[];
   /** Same dish, new prices or types. */
   changed: number;
   added: number;
   /** On the saved menu but not on the printed one: left as they are. */
   kept: number;
+  removed: number;
 }
 
 /**
- * Brings the saved menu to the printed one. A dish with the same name and section keeps its id, photo, star, code and
- * availability and gets the printed types and prices. Missing dishes are added. Nothing is removed.
+ * Brings the saved menu to the website catalog. Matching dishes keep their IDs, photos, stars, codes and availability;
+ * obsolete built-in dishes are removed, and custom dishes stay.
  */
-export function planPrintedMenu(menu: ServerDish[]): PrintedMenuPlan {
-  const printed = new Map(printedMenu().map((d) => [matchKey(d), d]));
+export function planWebsiteMenu(menu: ServerDish[]): WebsiteMenuPlan {
+  const dishes = websiteMenu();
+  const printedById = new Map(dishes.map((d) => [d.id, d]));
+  const printed = new Map(dishes.map((d) => [matchKey(d), d]));
   let changed = 0;
   let kept = 0;
-  const next = menu.map((old) => {
+  let removed = 0;
+  const next = menu.flatMap((old) => {
     const key = matchKey(old);
-    const fresh = printed.get(key);
+    const fresh = printedById.get(String(old.id)) ?? printed.get(key);
     if (!fresh) {
+      if (isLegacySeedDish(old)) {
+        removed++;
+        return [];
+      }
       kept++;
-      return old;
+      return [old];
     }
-    printed.delete(key);
+    printedById.delete(fresh.id);
+    printed.delete(matchKey(fresh));
     const was = toItem(old);
     const target = toItem(fresh);
-    const same = JSON.stringify([was.prices, was.labels, !!was.styles]) === JSON.stringify([target.prices, target.labels, !!target.styles]);
-    if (same) return old;
-    changed++;
-    return fromItem({ ...was, prices: target.prices, labels: target.labels, styles: target.styles, hideType: target.hideType }, old);
+    const same = JSON.stringify([was.name, was.category, was.description, was.prices, was.labels, was.sizeLabels, was.addOns, !!was.styles]) ===
+      JSON.stringify([target.name, target.category, target.description, target.prices, target.labels, target.sizeLabels, target.addOns, !!target.styles]);
+    if (!same || old.menuRev !== MENU_REVISION) changed++;
+    return [fromItem({
+      ...was,
+      name: target.name,
+      category: target.category,
+      description: target.description,
+      addOns: target.addOns,
+      prices: target.prices,
+      labels: target.labels,
+      sizeLabels: target.sizeLabels,
+      styles: target.styles,
+      hideType: target.hideType,
+      image: was.image ?? target.image,
+      favorite: was.favorite ?? target.favorite,
+      soldOut: was.soldOut ?? target.soldOut,
+    }, old)];
   });
-  return { menu: [...next, ...printed.values()], changed, added: printed.size, kept };
+  const missing = dishes.filter((d) => printedById.has(d.id));
+  return { menu: [...next, ...missing], changed, added: missing.length, kept, removed };
 }
 
 /* ---------------- orders ---------------- */
@@ -250,9 +296,9 @@ const toTime = (v: unknown): number | undefined => {
 
 const qtyOf = (l: ServerLine) => num(l.quantity ?? l.qty ?? 1);
 
-/** Same dish, type, size and style: one line with a higher quantity. */
-export const serverLineKey = (l: Pick<ServerLine, 'menuItemId' | 'variant' | 'size' | 'style' | 'name'>) =>
-  `${l.menuItemId ?? l.name}|${toVariant(l.variant)}|${l.size === 'half' ? 'half' : 'full'}${l.style ? `|${l.style}` : ''}`;
+/** Same dish, type, size, style and extras: one line with a higher quantity. */
+export const serverLineKey = (l: Pick<ServerLine, 'menuItemId' | 'variant' | 'size' | 'style' | 'name' | 'addOns'>) =>
+  `${l.menuItemId ?? l.name}|${toVariant(l.variant)}|${l.size === 'half' ? 'half' : 'full'}${l.style ? `|${l.style}` : ''}|${(l.addOns ?? []).map((x) => x.id).sort().join(',')}`;
 
 function toLine(l: ServerLine, key: string): CartLine {
   const name = text(l.name) || 'Item';
@@ -271,6 +317,7 @@ function toLine(l: ServerLine, key: string): CartLine {
     size,
     sizeLabel: text(l.sizeLabel) || (sized ? (size === 'half' ? 'Half' : 'Full') : ''),
     ...(style ? { style: text(l.style) as StyleKey, styleLabel: style } : null),
+    ...(Array.isArray(l.addOns) && l.addOns.length ? { addOns: l.addOns } : null),
     unitPrice: num(l.price),
     qty: qtyOf(l),
   };
@@ -334,6 +381,7 @@ export function fromLine(line: NewLine, qty: number, dish?: ServerDish): ServerL
     sizeLabel: oneSize ? '' : line.sizeLabel || (line.size === 'half' ? 'Half' : 'Full'),
     style: line.style ?? '',
     styleLabel: line.styleLabel ?? '',
+    ...(line.addOns?.length ? { addOns: line.addOns } : null),
     price: line.unitPrice,
     quantity: qty,
     qty,

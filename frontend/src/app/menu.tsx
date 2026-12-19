@@ -86,7 +86,7 @@ export default function MenuScreen() {
   );
   const categories = useMemo(() => categoriesOf(menu), [menu]);
 
-  const [active, setActive] = useState<CategoryId>('rice');
+  const [active, setActive] = useState<CategoryId>('combos');
   const activeRef = useRef(active);
   const scrollRef = useRef<ScrollViewInstance>(null);
   /** Measured heights. Positions are summed from these because web layout events do not report moves. */

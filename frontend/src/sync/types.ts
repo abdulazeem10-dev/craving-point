@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------
- * The restaurant's data as the server keeps it. The first Al-Farooq POS
- * (website and app) reads and writes the same data, so field names and
+ * The restaurant's data as the server keeps it. Craving Point POS clients
+ * read and write the same data, so field names and
  * values here must stay as they are. Unknown fields are always kept.
  * ------------------------------------------------------------------ */
 
@@ -20,12 +20,16 @@ export interface ServerVariant extends Extra {
   acHalf?: number | null;
   acFull?: number | null;
   acPrice?: number | null;
+  halfLabel?: string;
+  fullLabel?: string;
 }
 
 export interface ServerDish extends Extra {
   id: string;
   name: string;
   category: string;
+  description?: string;
+  addOns?: { id: string; name: string; price: number }[];
   diet?: string;
   price?: number;
   acPrice?: number;
@@ -54,6 +58,7 @@ export interface ServerLine extends Extra {
   diet?: string;
   size?: string;
   sizeLabel?: string;
+  addOns?: { id: string; name: string; price: number }[];
   style?: string;
   styleLabel?: string;
   price?: number;

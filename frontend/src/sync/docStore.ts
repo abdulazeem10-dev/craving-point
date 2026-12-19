@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 
 import { api, isRetryable, messageOf, restaurantIdOf, statusOf } from '../api/client';
+import { MENU_REVISION } from '../data/menu';
 import { currentToken, useAuthStore } from '../store/authStore';
 import { showToast } from '../store/toastStore';
-import { printedMenu } from './convert';
+import { isLegacySeedDish, planWebsiteMenu } from './convert';
 import { deleteLocal, readLocal, writeLocal } from './localDb';
 import { prepare, snapshot, uploadPhotos, withPhotoLinks } from './syncCore';
-import type { PosData, Profile, SyncBase } from './types';
+import type { PosData, Profile, ServerDish, SyncBase } from './types';
 
 /* ------------------------------------------------------------------
  * The restaurant's data, on this device and on the server.
@@ -72,15 +73,19 @@ function clean(raw: Partial<PosData>): PosData {
   return { ...raw, menu: list(raw.menu), inventory: list(raw.inventory), orders: list(raw.orders), expenses: list(raw.expenses) };
 }
 
-/** A new restaurant has no menu, or only the old sample dishes (HG001…): it starts with the printed menu. */
-const needsMenu = (data: PosData) => data.menu.every((m) => /^HG\d+$/.test(String(m.id ?? '')));
+/** Seed accounts from earlier POS versions are upgraded to the website catalog. */
+const needsMenu = (data: PosData) => {
+  return data.menu.length === 0 || data.menu.some((m) =>
+    isLegacySeedDish(m as ServerDish) && Number(m.menuRev) < MENU_REVISION,
+  );
+};
 
 /** Staff sign-ins never set up the menu: what they get may be empty only because they may not see it. */
 function fromServer(state: Partial<PosData>, isOwner: boolean) {
   const raw = clean(state);
   const base = snapshot(raw, Number(state._rev) || 0);
   const startMenu = isOwner && needsMenu(raw);
-  return { data: startMenu ? { ...raw, menu: printedMenu() } : raw, base, startMenu };
+  return { data: startMenu ? { ...raw, menu: planWebsiteMenu(raw.menu).menu } : raw, base, startMenu };
 }
 
 async function saveHere(pendingSync: boolean) {
@@ -244,6 +249,11 @@ async function run() {
       const { rev } = await api<{ rev: number }>('/state/rev', { token });
       if (stale()) return;
       if (Number(rev) === syncBase.rev) {
+        if (get().profile.role !== 'restaurant_staff' && needsMenu(get().data)) {
+          localRev++;
+          set((s) => ({ data: { ...s.data, menu: planWebsiteMenu(s.data.menu).menu }, pendingSync: true }));
+          scheduleSave();
+        }
         void refreshProfile(token);
         return;
       }

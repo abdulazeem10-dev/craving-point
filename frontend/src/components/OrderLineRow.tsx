@@ -8,7 +8,7 @@ import { QtyStepper } from './QtyStepper';
 import { Txt } from './Txt';
 
 /** "Chicken · Gravy · Full" */
-const detailsOf = (l: CartLine) => [l.variantLabel, l.styleLabel, l.sizeLabel].filter(Boolean).join(' · ');
+const detailsOf = (l: CartLine) => [l.variantLabel, l.styleLabel, l.sizeLabel, ...(l.addOns ?? []).map((x) => x.name)].filter(Boolean).join(' · ');
 
 /** One dish with − qty + and its line total. At qty 1 the − becomes a bin. */
 export function OrderLineRow({

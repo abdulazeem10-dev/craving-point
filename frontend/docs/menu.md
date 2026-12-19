@@ -1,222 +1,183 @@
-# Al-Farooq menu as entered in the app
+# Craving Point menu (website catalog)
 
-Generated from `src/data/menu.ts`. Prices in ₹, **Full / Half**.
-**Non-AC** = Non-AC dine-in, takeaway and delivery. **AC** = Dine In at an AC table (tables 5–10).
-**¹** = no price printed on the menu; a matching price was filled in and confirmed by the restaurant (1 Dec 2026).
+Generated from the live Craving Point website menu. Prices are in INR.
 
-## Rice (30)
+## Combo Offers
 
-| Dish | Type | Non-AC | AC | Dry / Gravy |
-|---|---|---|---|---|
-| Veg Fried Rice | Veg | 200 / 100 | 240 / 120 |  |
-| Egg Fried Rice | Egg | 220 / 110 | 240 / 120 |  |
-| Chicken Fried Rice | Chicken | 220 / 110 | 240 / 120 |  |
-| Veg Schezwan Fried Rice | Veg | 240 / 120 | 260 / 130 |  |
-| Chicken Schezwan Fried Rice | Chicken | 240 / 120 | 260 / 130 |  |
-| Veg Singapore Fried Rice | Veg | 240 / 120 | 260 / 130 |  |
-| Chicken Singapore Fried Rice | Chicken | 260 / 130 | 280 / 140 |  |
-| Veg Hong Kong Fried Rice | Veg | 240 / 120 | 260 / 130 |  |
-| Chicken Hong Kong Fried Rice | Chicken | 260 / 130 | 280 / 140 |  |
-| Veg White Fried Rice | Veg | 240 / 120 | 260 / 130 |  |
-| Chicken White Fried Rice | Chicken | 240 / 120 | 260 / 130 |  |
-| Chicken Combo Rice | Chicken | 240 / 120 | 280 / 140 |  |
-| Veg Manchurian Fried Rice | Veg | 320 / 170 | 340 / 170 |  |
-| Chicken Manchurian Fried Rice | Chicken | 320 / 160 | 360 / 180 |  |
-| Veg Triple Fried Rice | Veg | 320 / 160 | 360 / 180 |  |
-| Chicken Triple Fried Rice | Chicken | 340 / 170 | 380 / 190 |  |
-| Veg Triple Combo Fried Rice | Veg | 360 / 180 | 380 / 190 |  |
-| Chicken Triple Combo Fried Rice | Chicken | 360 / 180 | 400 / 200 |  |
-| Veg Triple Chilly Fried Rice | Veg | 380 / 190 | 400 / 200 |  |
-| Chicken Triple Chilly Fried Rice | Chicken | 440 / 220 | 460 / 230 |  |
-| Veg Malaysian Rice | Veg | 360 / 180 | 400 / 200 |  |
-| Chicken Malaysian Rice | Chicken | 360 / 180 | 400 / 200 |  |
-| Chicken Malaysian Combo Fried Rice | Chicken | 380 / 190 | 420 / 210 |  |
-| Chicken Malaysian Chilly Rice | Chicken | 400 / 200 | 420 / 210 |  |
-| Chicken Choper Rice | Chicken | 440 / 200 | 400 / 200 |  |
-| Veg 1000 Fried Rice | Veg | 400 / 200 | 420 / 210 |  |
-| Chicken 1000 Fried Rice | Chicken | 440 / 200 | 420 / 210 |  |
-| Veg 1000 Chilly Fried Rice | Veg | 400 / 200 | 420 / 210 |  |
-| Chicken 1000 Chilly Fried Rice | Chicken | 420 / 210 ¹ | 420 / 210 ¹ |  |
-| Veg 1000 Combo Fried Rice | Veg | 400 / 200 | 420 / 210 |  |
-| Veg White Chilly Fried Rice | Veg | 380 / 190 | 400 / 200 |  |
-| Chicken White Chilly Fried Rice | Chicken | 380 / 190 | 420 / 210 |  |
-| Chicken Chilly Fried Rice | Chicken | 400 / 200 | 400 / 200 |  |
-| Veg Biryani Fried Rice | Veg | 420 / 210 | 480 / 240 |  |
-| Chicken Biryani Fried Rice | Chicken | 440 / 220 | 480 / 240 |  |
-| Veg White Sherpa Fried Rice | Veg | 420 / 210 | 460 / 230 |  |
-| Chicken White Sherpa Fried Rice | Chicken | 440 / 220 | 460 / 230 |  |
-| Chicken 4000 Combo Fried Rice | Chicken | 500 / 250 | 500 / 250 |  |
-| Veg White Hong Kong CC Rice | Veg | 440 / 220 | 480 / 240 |  |
-| Chicken White Hong Kong Crispy Fried Rice | Chicken | 460 / 230 | 480 / 240 |  |
-| Veg Sandwich Fried Rice | Veg | 480 / 240 | 480 / 240 |  |
-| Chicken Sandwich Fried Rice | Chicken | 500 / 250 | 520 / 260 |  |
-| Chicken 4000 Fried Rice | Chicken | 500 / 250 | 520 / 260 |  |
-| Veg Four 1000 Fried Rice | Veg | 480 / 240 | 480 / 240 |  |
-| Chicken Boxer Rice | Chicken | 550 / 250 | 520 / 260 |  |
-| Chicken White Tripled Rice | Chicken | 400 / 200 | 420 / 210 |  |
-| Al Farook Special Rice |  | 500 / 250 | 500 / 250 |  |
+| Item | Options and prices |
+|---|---|
+| Chicken Fries & Chocolate Combo | ₹200 |
+| 10 Khubus Shawarma Combo | ₹500 |
+| KitKat Large Bowl Combo | ₹300 |
+| Classic Chocolate & Waffle Combo | ₹180 |
+| Five Chocolate Bowls Combo | ₹630 |
+| Shawarma Snack Combo — Buy 5 Get 1 Free | ₹700 |
+| Chicken Lover’s Combo | ₹370 |
+| Classic, Biscoff & Ferrero Combo | ₹400 |
+| Chicken Fries Combo — Buy 5 Get 1 Free | ₹1000 |
+| Shawarma, Waffle & Pancake Combo | ₹220 |
 
-## Noodles (22)
+## Waffle
 
-| Dish | Type | Non-AC | AC | Dry / Gravy |
-|---|---|---|---|---|
-| Veg Hakka Noodles | Veg | 200 / 100 | 240 / 120 |  |
-| Egg Hakka Noodles | Egg | 220 / 110 | 240 / 120 |  |
-| Chicken Hakka Noodles | Chicken | 220 / 110 | 240 / 120 |  |
-| Veg Schezwan Noodles | Veg | 240 / 120 | 260 / 130 |  |
-| Chicken Schezwan Noodles | Chicken | 240 / 120 | 260 / 130 |  |
-| Veg Singapore Noodles | Veg | 240 / 120 | 260 / 130 |  |
-| Chicken Singapore Noodles | Chicken | 260 / 130 | 280 / 140 |  |
-| Veg Hong Kong Noodles | Veg | 260 / 130 | 260 / 130 |  |
-| Chicken Hong Kong Noodles | Chicken | 260 / 130 | 280 / 140 |  |
-| Veg White Noodles | Veg | 240 / 120 | 260 / 130 |  |
-| Chicken White Noodles | Chicken | 240 / 120 | 260 / 130 |  |
-| Veg Manchurian Noodles | Veg | 320 / 160 | 360 / 180 |  |
-| Chicken Manchurian Noodles | Chicken | 340 / 170 | 360 / 180 |  |
-| Veg Triple Noodles | Veg | 340 / 170 | 380 / 190 |  |
-| Chicken Triple Noodles | Chicken | 340 / 170 | 380 / 190 |  |
-| Veg Triple Combo Noodles | Veg | 360 / 180 | 400 / 200 |  |
-| Chicken Triple Combo Noodles | Chicken | 380 / 190 | 400 / 200 |  |
-| Veg Triple Chilly Noodles | Veg | 360 / 180 | 400 / 200 |  |
-| Chicken Triple Chilly Noodles | Chicken | 380 / 190 | 400 / 200 |  |
-| Veg Malaysian Noodles | Veg | 400 / 200 | 400 / 200 |  |
-| Chicken Malaysian Combo Noodles | Chicken | 380 / 190 | 420 / 210 |  |
-| Veg 1000 Noodles | Veg | 400 / 200 | 420 / 210 |  |
-| Chicken 1000 Noodles | Chicken | 400 / 200 | 420 / 210 |  |
-| Veg 1000 Chilly Noodles | Veg | 420 / 210 | 420 / 210 |  |
-| Chicken 1000 Chilly Noodles | Chicken | 420 / 210 | 420 / 210 |  |
-| Veg 1000 Combo Noodles | Veg | 420 / 210 | 420 / 210 |  |
-| Chicken 1000 Combo Noodles | Chicken | 420 / 210 | 440 / 220 |  |
-| Veg White Chilly Noodles | Veg | 380 / 190 | 400 / 200 |  |
-| Chicken White Chilly Noodles | Chicken | 400 / 200 | 420 / 210 |  |
-| Veg Biryani Noodles | Veg | 400 / 200 | 460 / 230 |  |
-| Chicken Biryani Noodles | Chicken | 440 / 220 | 460 / 230 |  |
-| Veg White Sherpa Noodles | Veg | 420 / 210 | 460 / 230 |  |
-| Chicken White Sherpa Noodles | Chicken | 440 / 220 | 460 / 230 |  |
-| Veg Hong Kong CC Noodles | Veg | 440 / 220 | 480 / 240 |  |
-| Chicken White Hong Kong Chilly Noodles | Chicken | 460 / 230 | 480 / 240 |  |
-| Veg Sandwich Noodles | Veg | 480 / 240 | 480 / 240 |  |
-| Chicken Sandwich Noodles | Chicken | 500 / 250 | 520 / 260 |  |
-| Veg Four 1000 Noodles | Veg | 480 / 240 | 480 / 240 |  |
-| Chicken Four 1000 Noodles | Chicken | 500 / 250 | 520 / 260 |  |
-| Chicken Boxer Noodles | Chicken | 500 / 250 | 520 / 260 |  |
+| Item | Options and prices |
+|---|---|
+| Waffle Chocolate Classic | Slice 1: ₹45; Slice 2: ₹70 |
+| Waffle Dark & White Chocolate | Slice 1: ₹65; Slice 2: ₹85 |
+| Waffle Dark Delight | Slice 1: ₹70; Slice 2: ₹95 |
+| Triple Chocolate Waffle | Slice 1: ₹80; Slice 2: ₹95 |
+| Almond Chocolate Waffle | Slice 1: ₹95; Slice 2: ₹100 |
+| Brownie Chocolate Waffle | Slice 1: ₹65; Slice 2: ₹120 |
+| Ice Cream Chocolate Waffle | Slice 1: ₹85; Slice 2: ₹130 |
+| Vanilla Chocolate Waffle | Slice 1: ₹85; Slice 2: ₹95 |
+| Waffle Chocolate Sandwich | Slice 1: ₹100; Slice 2: ₹120 |
+| Waffle Sandwich with Ice Cream | Slice 1: ₹120; Slice 2: ₹150 |
+| Waffle Sandwich (Triple Chocolate) | Slice 1: ₹130; Slice 2: ₹150 |
+| Waffle Sandwich, Ice Cream & Triple Chocolate | Slice 1: ₹150; Slice 2: ₹160 |
+| Kit Kat Waffle | Slice 1: ₹70; Slice 2: ₹100 |
+| Oreo Waffle | Slice 1: ₹75; Slice 2: ₹100 |
+| Ferrero Rocher Waffle | Slice 1: ₹160; Slice 2: ₹200 |
+| Biscoff Waffle | Slice 1: ₹100; Slice 2: ₹200 |
+| Waffle Pistachio | Slice 1: ₹85; Slice 2: ₹150 |
+| Waffle Cake (Overloaded) | ₹250 |
 
-## Soup (8)
+## Chocolate Bowl
 
-| Dish | Type | Non-AC | AC | Dry / Gravy |
-|---|---|---|---|---|
-| Veg Manchow Soup | Veg | 160 / 80 | 200 / 100 |  |
-| Chicken Manchow Soup | Chicken | 180 / 90 | 220 / 110 |  |
-| Veg Talumain Soup | Veg | 160 / 80 | 200 / 100 |  |
-| Chicken Talumain Soup | Chicken | 200 / 100 | 220 / 110 |  |
-| Veg Noodle Soup | Veg | 160 / 80 | 200 / 100 |  |
-| Chicken Noodle Soup | Chicken | 220 / 110 | 220 / 110 |  |
-| Veg Tomato Soup | Veg | 160 / 80 | 200 / 100 |  |
-| Chicken Tomato Soup | Chicken | 200 / 100 | 220 / 110 |  |
-| Veg Clear Soup | Veg | 180 / 90 | 200 / 100 |  |
-| Chicken Clear Soup | Chicken | 200 / 100 | 220 / 110 |  |
-| Veg Royal Soup | Veg | 180 / 90 | 200 / 100 |  |
-| Chicken Royal Soup | Chicken | 220 / 110 | 240 / 120 |  |
-| Chicken Ginger Soup | Chicken | 200 / 100 | 220 / 110 |  |
-| Chicken Long Fong Soup | Chicken | 220 / 110 | 240 / 120 |  |
+| Item | Options and prices |
+|---|---|
+| Chocolate Classic Bowl | Small: ₹90; Large: ₹140 |
+| Dark Chocolate Bowl | Small: ₹110; Large: ₹145 |
+| Triple Chocolate Bowl | Small: ₹120; Large: ₹150 |
+| Milkst Chocolate Bowl | Small: ₹150; Large: ₹200 |
+| Dark Delight Bowl | Small: ₹100; Large: ₹150 |
+| Roasted Almond Classic Bowl | Small: ₹110; Large: ₹150 |
+| KitKat Bowl | Small: ₹110; Large: ₹150 |
+| Oreo Bowl | Small: ₹110; Large: ₹160 |
+| Strawberry Spread Bowl | Small: ₹100; Large: ₹150 |
+| Ferrero Rocher Bowl | Small: ₹150; Large: ₹200 |
+| Biscoff Bowl | Small: ₹150; Large: ₹250 |
 
-## Dishes (14)
+## Pan Cake
 
-| Dish | Type | Non-AC | AC | Dry / Gravy |
-|---|---|---|---|---|
-| Veg Bhel | Veg | 260 / 130 | 280 / 140 |  |
-| Chicken Bhel | Chicken | 260 / 130 | 280 / 140 |  |
-| Veg Manchurian | Veg | 320 / 160 | 340 / 170 | Yes |
-| Chicken Manchurian | Chicken | 340 / 170 | 360 / 180 | Yes |
-| Veg Chilly | Veg | 320 / 160 | 340 / 170 | Yes |
-| Chicken Chilly | Chicken | 340 / 170 | 360 / 180 | Yes |
-| Veg Schezwan | Veg | 320 / 160 | 360 / 180 | Yes |
-| Chicken Schezwan | Chicken | 360 / 180 | 360 / 180 | Yes |
-| Veg Garlic | Veg | 320 / 160 | 360 / 180 | Yes |
-| Chicken Garlic | Chicken | 360 / 180 | 360 / 180 | Yes |
-| Veg Ginger | Veg | 320 / 160 | 360 / 180 | Yes |
-| Chicken Ginger | Chicken | 360 / 180 | 360 / 180 | Yes |
-| Veg Hong Kong | Veg | 320 / 160 | 360 / 180 | Yes |
-| Chicken Hong Kong | Chicken | 380 / 190 | 360 / 180 | Yes |
-| Veg Sweet & Sour | Veg | 340 / 170 | 360 / 180 | Yes |
-| Chicken Sweet & Sour | Chicken | 380 / 190 | 380 / 190 | Yes |
-| Veg Crispy | Veg | 360 / 180 | 380 / 190 | Yes |
-| Chicken Crispy | Chicken | 380 / 190 | 400 / 200 | Yes |
-| Paneer Chilly | Paneer | 360 / 180 | 380 / 190 | Yes |
-| Paneer Crispy | Paneer | 400 / 200 | 400 / 200 |  |
-| Chicken Lollypop Fry (8 pcs) | Chicken | 340 / 170 | 380 / 190 |  |
-| Chicken Lollypop | Chicken | 400 / 200 | 420 / 210 | Yes |
-| Chicken Lollypop Crispy | Chicken | 400 / 200 | 420 / 210 ¹ |  |
+| Item | Options and prices |
+|---|---|
+| Pan Cake Classic | ₹45 |
+| Pan Cake Dark & White | ₹65 |
+| Pan Cake Dark Delight | ₹70 |
+| Pan Cake Stick | ₹50 |
+| Pan Cake Bowl | ₹95 |
+| Triple Chocolate Pan Cake | ₹100 |
+| Roasted Almond Pan Cake | ₹110 |
+| Biscoff Pan Cake | ₹120 |
+| Over Load Pan Cake | ₹220 |
+| Crepe Pan Cake | ₹120 |
 
-## Chopsuey (3)
+## Brownie
 
-| Dish | Type | Non-AC | AC | Dry / Gravy |
-|---|---|---|---|---|
-| Veg American Chopsuey | Veg | 300 / 150 | 300 / 180 |  |
-| Chicken American Chopsuey | Chicken | 320 / 160 | 300 / 180 |  |
-| Veg Chinese Chopsuey | Veg | 300 / 150 | 300 / 180 |  |
-| Chicken Chinese Chopsuey | Chicken | 320 / 160 | 300 / 180 |  |
-| Veg Schezwan Chopsuey | Veg | 320 / 170 | 300 / 180 |  |
-| Chicken Schezwan Chopsuey | Chicken | 340 / 170 | 300 / 180 |  |
+| Item | Options and prices |
+|---|---|
+| Chocolate Brownie Bite (Bowl) Classic | ₹150 |
+| Oreo Brownie Bite | ₹180 |
+| KitKat Brownie Bite | ₹165 |
+| Triple Chocolate Brownie Bite | ₹160 |
+| Ferrero Rocher Bite | ₹200 |
+| Brownie Bite Over Loaded | ₹180 |
+| KitKat Brownie Tub | ₹280 |
 
-## Spring Roll (2)
+## Craving Special
 
-| Dish | Type | Non-AC | AC | Dry / Gravy |
-|---|---|---|---|---|
-| Veg Spring Roll | Veg | 200 | 200 |  |
-| Egg Spring Roll | Egg | 240 | 300 |  |
-| Chicken Spring Roll | Chicken | 240 | 300 |  |
-| Veg Schezwan Roll | Veg | 200 | 200 |  |
-| Chicken Schezwan Roll | Chicken | 260 | 300 |  |
+| Item | Options and prices |
+|---|---|
+| Waffle Sundae | ₹250 |
+| Oreo Sundae | ₹280 |
+| Kit Kat Sundae | ₹260 |
+| Pan Cake Sundae | ₹250 |
+| Brownie Sundae | ₹280 |
 
-## Kepsa (5)
+## Bombolone
 
-| Dish | Type | Non-AC | AC | Dry / Gravy |
-|---|---|---|---|---|
-| Chicken Tandoori Kepsa | Chicken | 1600 / 800 | 1700 / 850 |  |
-| Chicken Lollypop Kepsa | Chicken | 1600 / 800 | 1700 / 850 |  |
-| Chicken Chilly Kepsa | Chicken | 1600 / 800 | 1700 / 850 |  |
-| Chicken Singapore Special Kepsa | Chicken | 1800 / 900 | 1900 / 950 |  |
-| Chicken Schezwan Special Kepsa | Chicken | 1800 / 900 | 1900 / 950 |  |
+| Item | Options and prices |
+|---|---|
+| Bombolone (Classic Chocolate) | ₹120 |
+| Bombolone (Triple Chocolate) | ₹150 |
 
-## Cold Drinks (4)
+## Churro
 
-| Dish | Type | Non-AC | AC | Dry / Gravy |
-|---|---|---|---|---|
-| Cold Drink ₹10 |  | 10 | 10 |  |
-| Cold Drink ₹20 |  | 20 | 20 |  |
-| Cold Drink ₹30 |  | 30 | 30 |  |
-| Cold Drink ₹40 |  | 40 | 40 |  |
+| Item | Options and prices |
+|---|---|
+| Churro (Classic Chocolate) | ₹90 |
+| Churro (Triple Chocolate) | ₹150 |
 
-## Water (2)
+## Cake
 
-| Dish | Type | Non-AC | AC | Dry / Gravy |
-|---|---|---|---|---|
-| Water ₹10 |  | 10 | 10 |  |
-| Water ₹20 |  | 20 | 20 |  |
+| Item | Options and prices |
+|---|---|
+| Biscoff Cake | ₹150 |
 
-Not on the menu yet: **Chicken Tandoori** (listed on the Non-AC menu without a price).
+## Beverages
 
-## Prices that look unusual
+| Item | Options and prices |
+|---|---|
+| Cold Coffee | Regular: ₹99; Large: ₹139 |
 
-Checked with the restaurant on 1 Dec 2026: these are correct as printed.
+## Burgers
 
-- Veg Manchurian Fried Rice (Non-AC): half 170 is not half of full 320
-- Chicken Choper Rice (Non-AC): half 200 is not half of full 440
-- Chicken Choper Rice: Non-AC full 440 is more than AC full 400
-- Chicken 1000 Fried Rice (Non-AC): half 200 is not half of full 440
-- Chicken 1000 Fried Rice: Non-AC full 440 is more than AC full 420
-- Chicken Boxer Rice (Non-AC): half 250 is not half of full 550
-- Chicken Boxer Rice: Non-AC full 550 is more than AC full 520
-- Chicken Hong Kong: Non-AC full 380 is more than AC full 360
-- Veg American Chopsuey (AC): half 180 is not half of full 300
-- Chicken American Chopsuey (AC): half 180 is not half of full 300
-- Chicken American Chopsuey: Non-AC full 320 is more than AC full 300
-- Veg Chinese Chopsuey (AC): half 180 is not half of full 300
-- Chicken Chinese Chopsuey (AC): half 180 is not half of full 300
-- Chicken Chinese Chopsuey: Non-AC full 320 is more than AC full 300
-- Veg Schezwan Chopsuey (Non-AC): half 170 is not half of full 320
-- Veg Schezwan Chopsuey (AC): half 180 is not half of full 300
-- Veg Schezwan Chopsuey: Non-AC full 320 is more than AC full 300
-- Chicken Schezwan Chopsuey (AC): half 180 is not half of full 300
-- Chicken Schezwan Chopsuey: Non-AC full 340 is more than AC full 300
+| Item | Options and prices |
+|---|---|
+| Veg Burger | Single: ₹129; Double: ₹189 |
+| Double Cheese Burger | ₹189 |
+
+## Rolls
+
+| Item | Options and prices |
+|---|---|
+| Chicken Roll | Regular: ₹109; Large: ₹139 |
+| Chicken Shawarma | ₹120 |
+| LLB Chicken Shawarma Loaded | ₹150 |
+
+## Starters
+
+| Item | Options and prices |
+|---|---|
+| Paneer Sandwich | ₹149 |
+| Chilli Fries | ₹119 |
+
+## Main Course
+
+| Item | Options and prices |
+|---|---|
+| Veg Noodles | ₹159 |
+| Classic Thali | ₹259 |
+
+## Rice
+
+| Item | Options and prices |
+|---|---|
+| Chicken Bowl | ₹179 |
+
+## Shawarma Bowls
+
+| Item | Options and prices |
+|---|---|
+| Chicken Nachos Shawarma Bowl | ₹250 |
+| Chicken Lays Shawarma Bowl | ₹250 |
+| Chicken Kurkure Shawarma Bowl | ₹250 |
+| Chicken Cheese Loaded Bowl | ₹250 |
+| Chicken Chatpatta Shawarma Bowl | ₹150 |
+| Chicken Malai Cheese Bowl | ₹150 |
+| Chicken Cheese Tandoori Bowl | ₹150 |
+| Chicken Cheese BBQ Bowl | ₹150 |
+| Chicken Fries Bowl | ₹110 |
+| BBQ Shawarma Bowl | ₹150 |
+| Chicken Cheese Shawarma Bowl | ₹150 |
+| Chicken Tandoori Shawarma Bowl | ₹150 |
+
+## Momos
+
+| Item | Options and prices |
+|---|---|
+| Chicken Steam Momo | ₹70 |
+| Chicken Fry Momo | ₹80 |
+| Chicken Boom Boom Yellow Sauce Momo | ₹120 |
+| Chicken Steam Tandoori Sauce Momo | ₹120 |
+| Chicken Chatpata Steam Momo | ₹120 |
+| Chicken Cheese White Pasta Sauce Momo | ₹120 |

@@ -67,6 +67,7 @@ export default function ItemSheet() {
   // If the chosen type has no half plate, it is sold as full.
   const size: SizeKey = halfAllowed ? pickedSize : 'full';
   const [style, setStyle] = useState<StyleKey>('dry');
+  const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
 
   /*
@@ -120,13 +121,14 @@ export default function ItemSheet() {
   if (!item) return null;
 
   // A single type is still shown (e.g. only "Paneer"), so the cashier sees what the dish is.
-  const showType = hasType(item);
+  const showType = hasType(item) && variants.length > 1;
   const showStyle = !!item.styles;
   const showSize = hasHalf(item, list);
-  const unit = priceOf(item, variant, size, list);
+  const addOns = item.addOns?.filter((x) => selectedAddOns.includes(x.id)) ?? [];
+  const unit = priceOf(item, variant, size, list) + addOns.reduce((sum, x) => sum + x.price, 0);
   const total = unit * qty;
   const vLabel = variantLabel(item, variant);
-  const sizeName = size === 'half' ? 'Half' : 'Full';
+  const sizeName = item.sizeLabels?.[size] ?? (size === 'half' ? 'Half' : 'Full');
 
   const typeOptions = variants.map((v) => ({
     key: v,
@@ -138,7 +140,7 @@ export default function ItemSheet() {
     .filter((s) => s === 'full' || halfAllowed)
     .map((s) => ({
       key: s,
-      label: `${s === 'half' ? 'Half' : 'Full'}  ${formatRupees(priceOf(item, variant, s, list))}`,
+      label: `${item.sizeLabels?.[s] ?? (s === 'half' ? 'Half' : 'Full')}  ${formatRupees(priceOf(item, variant, s, list))}`,
     }));
 
   const add = () => {
@@ -150,6 +152,7 @@ export default function ItemSheet() {
       variantLabel: showType ? vLabel : '',
       size,
       sizeLabel: showSize ? sizeName : '',
+      ...(addOns.length ? { addOns } : null),
       ...(showStyle ? { style, styleLabel: STYLE_LABEL[style] } : null),
       unitPrice: unit,
     };
@@ -235,6 +238,12 @@ export default function ItemSheet() {
               </Txt>
             </View>
 
+            {item.description ? (
+              <Txt size={13} color={colors.muted} style={styles.description}>
+                {item.description}
+              </Txt>
+            ) : null}
+
             {showType ? (
               <Row label="TYPE">
                 <Segmented
@@ -271,6 +280,34 @@ export default function ItemSheet() {
                   fontSize={isTablet ? 16 : 15}
                   accessibilityLabel="Size"
                 />
+              </Row>
+            ) : null}
+
+            {item.addOns?.length ? (
+              <Row label="EXTRAS">
+                <View style={styles.addOns}>
+                  {item.addOns.map((addOn) => {
+                    const selected = selectedAddOns.includes(addOn.id);
+                    return (
+                      <Pressable
+                        key={addOn.id}
+                        onPress={() => setSelectedAddOns((current) =>
+                          selected ? current.filter((id) => id !== addOn.id) : [...current, addOn.id],
+                        )}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: selected }}
+                        style={[styles.addOn, selected && styles.addOnSelected]}
+                      >
+                        <Txt size={13} weight={selected ? 'semibold' : 'medium'} style={{ flex: 1 }}>
+                          {addOn.name}
+                        </Txt>
+                        <Txt size={13} weight="semibold" color={selected ? colors.red : colors.muted} tabular>
+                          {selected ? '✓ ' : '+ '}{formatRupees(addOn.price)}
+                        </Txt>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </Row>
             ) : null}
 
@@ -360,6 +397,26 @@ const styles = themedStyles(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  description: {
+    lineHeight: 19,
+  },
+  addOns: {
+    gap: 8,
+  },
+  addOn: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 10,
+  },
+  addOnSelected: {
+    borderColor: colors.red,
+    backgroundColor: colors.redTint,
   },
   row: {
     gap: 8,

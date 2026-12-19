@@ -15,7 +15,7 @@ import { categoriesOf, matchesSearch, plainName, startingPrice, variantsOf, type
 import { useLayout } from '../../hooks/useLayout';
 import { useMenuItems, useMenuStore } from '../../store/menuStore';
 import { showToast } from '../../store/toastStore';
-import { planPrintedMenu } from '../../sync/convert';
+import { planWebsiteMenu } from '../../sync/convert';
 import { useDocStore } from '../../sync/docStore';
 import { colors, radius, shadow, themedStyles } from '../../theme';
 import { formatRupees, plural } from '../../utils/format';
@@ -30,12 +30,12 @@ export default function ManageMenuScreen() {
   const saved = useDocStore((s) => s.data.menu);
   const toggleSoldOut = useMenuStore((s) => s.toggleSoldOut);
   const toggleFavorite = useMenuStore((s) => s.toggleFavorite);
-  const applyPrintedMenu = useMenuStore((s) => s.applyPrintedMenu);
+  const applyWebsiteMenu = useMenuStore((s) => s.applyWebsiteMenu);
   const [asking, setAsking] = useState(false);
   const categories = useMemo(() => categoriesOf(menu), [menu]);
   const soldOut = menu.filter((m) => m.soldOut).length;
-  // What bringing in the printed menu would change. Nothing to offer once it is in.
-  const plan = useMemo(() => planPrintedMenu(saved), [saved]);
+  // What syncing the website menu would change. Nothing to offer once it is in.
+  const plan = useMemo(() => planWebsiteMenu(saved), [saved]);
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
 
@@ -93,14 +93,15 @@ export default function ManageMenuScreen() {
         }
         ListEmptyComponent={<EmptyText>No dishes match.</EmptyText>}
         ListFooterComponent={
-          plan.changed + plan.added > 0 ? (
+          plan.changed + plan.added + plan.removed > 0 ? (
             <View style={styles.printed}>
               <Txt size={13} color={colors.muted}>
-                The new printed menu has other prices for {plural(plan.changed, 'dish', 'dishes')} and{' '}
-                {plural(plan.added, 'dish', 'dishes')} that are not here.
+                The website menu will update {plural(plan.changed, 'dish', 'dishes')}, add{' '}
+                {plural(plan.added, 'dish', 'dishes')}, and remove{' '}
+                {plural(plan.removed, 'old menu item', 'old menu items')}. Custom dishes stay.
               </Txt>
               <AppButton
-                label="Use the new printed menu"
+                label="Use website menu"
                 variant="outline"
                 fontSize={14}
                 onPress={() => setAsking(true)}
@@ -115,20 +116,14 @@ export default function ManageMenuScreen() {
       />
       {asking ? (
         <ConfirmDialog
-          title="Use the new printed menu?"
-          message={`${plural(plan.changed, 'dish', 'dishes')} with the same name ${
-            plan.changed === 1 ? 'gets' : 'get'
-          } the printed types and prices, and ${plural(plan.added, 'dish', 'dishes')} ${
-            plan.added === 1 ? 'is' : 'are'
-          } added. ${plural(plan.kept, 'dish', 'dishes')} that ${
-            plan.kept === 1 ? 'is' : 'are'
-          } not on it stay as they are. Photos, stars and quick codes are kept. Every device gets the new prices.`}
-          confirmLabel="Use the printed menu"
+          title="Use the website menu?"
+          message={`${plural(plan.changed, 'menu item', 'menu items')} will be updated to the website names, categories, options and prices. ${plural(plan.added, 'new item', 'new items')} will be added, and ${plural(plan.removed, 'old built-in item', 'old built-in items')} will be removed. ${plural(plan.kept, 'custom item', 'custom items')} will stay. Matching item IDs and availability are kept.`}
+          confirmLabel="Use website menu"
           cancelLabel="Keep my menu"
           onConfirm={() => {
-            applyPrintedMenu();
+            applyWebsiteMenu();
             setAsking(false);
-            showToast('The printed menu is in use');
+            showToast('Website menu is in use');
           }}
           onCancel={() => setAsking(false)}
         />

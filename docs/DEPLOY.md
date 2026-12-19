@@ -15,7 +15,7 @@ The app is split into `frontend/` and `backend/`. The Node.js API stores restaur
 3. Set `MONGODB_URI`, `MONGODB_DB=al_farook`, `JWT_SECRET` (at least 32 characters), `PLATFORM_ADMIN_EMAIL`, `PLATFORM_ADMIN_PASSWORD`, and `FRONTEND_ORIGIN` (the exact Vercel site origin). Optional `ADMIN_EMAIL` and `ADMIN_PASSWORD` create the Al-Farook restaurant account on first startup.
 4. After deployment, open `https://YOUR-API.onrender.com/health` and confirm it returns `{"ok":true,...}`.
 
-New restaurant profiles start with the Al-Farook menu catalog and empty inventory and orders. This project uses its own `al_farook` MongoDB database; data from the original Hotel Al Gazi project is not copied. The old PostgreSQL database is not copied into MongoDB.
+New restaurant profiles start with the Craving Point website menu catalog and empty inventory and orders. This project uses its own `al_farook` MongoDB database; data from the original Hotel Al Gazi project is not copied. The old PostgreSQL database is not copied into MongoDB.
 
 ## Deploy the frontend on Vercel
 

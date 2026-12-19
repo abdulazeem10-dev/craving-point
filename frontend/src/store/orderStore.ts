@@ -65,6 +65,8 @@ export interface CartLine {
   /** Dry / Gravy, for dishes that offer it. Absent otherwise (and on lines saved before it existed). */
   style?: StyleKey;
   styleLabel?: string;
+  /** Paid extras selected for this dish. */
+  addOns?: { id: string; name: string; price: number }[];
   /** Price at the moment it was added (AC or standard list), so later menu changes never reprice an order. */
   unitPrice: number;
   qty: number;
@@ -176,8 +178,8 @@ export const dueOf = (o: Order) => (o.paid ? 0 : Math.max(0, Math.round((o.total
 
 const MAX_QTY = 99;
 
-export const lineKey = (l: Pick<CartLine, 'itemId' | 'variant' | 'size' | 'style'>) =>
-  `${l.itemId}|${l.variant}|${l.size}${l.style ? `|${l.style}` : ''}`;
+export const lineKey = (l: Pick<CartLine, 'itemId' | 'variant' | 'size' | 'style' | 'addOns'>) =>
+  `${l.itemId}|${l.variant}|${l.size}${l.style ? `|${l.style}` : ''}|${(l.addOns ?? []).map((x) => x.id).sort().join(',')}`;
 
 export const lineTotal = (l: CartLine) => l.unitPrice * l.qty;
 
