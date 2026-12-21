@@ -52,7 +52,7 @@ function useDataLifecycle(active: boolean) {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
+  useFonts({
     Poppins_400Regular,
     Poppins_500Medium,
     Poppins_600SemiBold,
@@ -65,7 +65,9 @@ export default function RootLayout() {
   const platform = isPlatformToken(token);
   const restaurant = token != null && !platform;
   const loaded = useDocStore((s) => s.loaded);
-  const ready = (fontsLoaded || fontError != null) && hydrated;
+  // Let the screens render as soon as local state is ready. Font loading can finish in the background;
+  // waiting for every font before mounting navigation delays first interaction on slower connections.
+  const ready = hydrated;
 
   useDataLifecycle(hydrated && restaurant);
 

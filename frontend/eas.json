@@ -1,11 +1,12 @@
 {
   "cli": {
     "version": ">=28.0.0",
-    "appVersionSource": "local"
+    "appVersionSource": "remote"
   },
   "build": {
     "apk": {
       "distribution": "internal",
+      "autoIncrement": true,
       "node": "22.22.0",
       "android": {
         "buildType": "apk"

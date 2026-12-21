@@ -1,44 +1,119 @@
-name: Build Android app
-
-# Makes the Android app (APK) on GitHub's own computers. No Expo account needed.
-# Start it from the Actions tab: Build Android app > Run workflow.
-# The APK is at the bottom of the finished run, under Artifacts.
+name: Build and release Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      expo_account:
+        description: Expo account username or organization slug (or use the EXPO_ACCOUNT repository variable)
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: android-apk-release
+  cancel-in-progress: false
 
 jobs:
-  apk:
+  release:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     defaults:
       run:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: actions/setup-java@v4
+
+      - name: Set up Expo and EAS CLI
+        uses: expo/expo-github-action@v8
         with:
-          distribution: temurin
-          java-version: 17
-      - run: npm ci
-      - name: Generate the Android project
-        run: npx expo prebuild --platform android --no-install
+          eas-version: 28.5.0
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Verify Expo authentication
+        run: eas whoami
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the app
+        run: |
+          npm run typecheck
+          npm run lint
+
+      - name: Link or create the Expo project
         env:
-          CI: 1
-      - name: Build the APK
-        run: cd android && ./gradlew assembleRelease --no-daemon
+          EXPO_ACCOUNT: ${{ inputs.expo_account || vars.EXPO_ACCOUNT }}
+          EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+        run: |
+          if [[ -n "$EXPO_PROJECT_ID" ]]; then
+            eas init --id "$EXPO_PROJECT_ID" --non-interactive
+          elif [[ -n "$EXPO_ACCOUNT" ]]; then
+            eas init --account "$EXPO_ACCOUNT" --non-interactive
+          else
+            eas init --force --non-interactive
+          fi
+
+      - name: Build Android APK with Expo
+        run: eas build --platform android --profile apk --non-interactive --wait --json > "$RUNNER_TEMP/eas-build.json"
+
+      - name: Get the finished APK URL
+        id: eas-build
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const file = `${process.env.RUNNER_TEMP}/eas-build.json`;
+          const result = JSON.parse(fs.readFileSync(file, 'utf8'));
+          const build = Array.isArray(result) ? result.at(-1) : result;
+          const apkUrl = build?.artifacts?.applicationArchiveUrl;
+
+          if (build?.status !== 'FINISHED' || build?.platform !== 'ANDROID' || !apkUrl) {
+            throw new Error(`Expo did not return a finished Android APK build: ${JSON.stringify(build)}`);
+          }
+
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `build_id=${build.id}\napk_url=${apkUrl}\n`);
+          NODE
+
+      - name: Download and verify APK
+        id: apk
         env:
-          NODE_ENV: production
-      - uses: actions/upload-artifact@v4
+          APK_URL: ${{ steps.eas-build.outputs.apk_url }}
+        run: |
+          apk_path="$RUNNER_TEMP/craving-point-pos.apk"
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 900 "$APK_URL" --output "$apk_path"
+          unzip -tq "$apk_path"
+          unzip -Z1 "$apk_path" | grep -Fx 'AndroidManifest.xml' > /dev/null
+          apksigner_path="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          "$apksigner_path" verify --verbose "$apk_path"
+          echo "path=$apk_path" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK to the workflow run
+        uses: actions/upload-artifact@v4
         with:
-          name: al-farooq-app
-          path: frontend/android/app/build/outputs/apk/release/*.apk
+          name: craving-point-pos-apk
+          path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
+
+      - name: Publish APK as a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+          EAS_BUILD_ID: ${{ steps.eas-build.outputs.build_id }}
+        run: |
+          app_version="$(node -p "require('./app.json').expo.version")"
+          tag="apk-v${app_version}-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          notes_file="$RUNNER_TEMP/release-notes.md"
+          printf 'Android APK built with Expo.\n\nEAS build: %s\n' "$EAS_BUILD_ID" > "$notes_file"
+          gh release create "$tag" "$APK_PATH" \
+            --target "$GITHUB_SHA" \
+            --title "Craving Point POS v${app_version} APK" \
+            --notes-file "$notes_file"
+          release_url="$(gh release view "$tag" --json url --jq .url)"
+          echo "APK release: $release_url" >> "$GITHUB_STEP_SUMMARY"

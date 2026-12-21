@@ -7,8 +7,8 @@ const express = require('express'),
   {
     MongoClient
   } = require('mongodb'),
-  crypto = require('crypto'),
-  net = require('net');
+  crypto = require('crypto');
+const clientIp = require('./lib/clientIp');
 const QRCode = require('qrcode');
 const mongoSanitize = require('express-mongo-sanitize');
 const cloudinary = require('cloudinary').v2;
@@ -385,10 +385,6 @@ app.post('/api/upload', auth, requireRole('restaurant_admin', 'restaurant_staff'
     });
   }
 });
-function clientIp(req) {
-  for (const candidate of [req.get('cf-connecting-ip'), req.get('x-forwarded-for')?.split(',')[0]?.trim()]) if (candidate && net.isIP(candidate)) return candidate;
-  return req.socket.remoteAddress || 'unknown';
-}
 /* Audit logger — structured JSON lines for security events */
 function auditLog(event, req, extra = {}) {
   try {

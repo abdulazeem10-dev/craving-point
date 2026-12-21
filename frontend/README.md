@@ -56,7 +56,9 @@ Orders, cash entries, menu changes and settings are saved on the device (or in t
 ## Deploy
 
 - **Website:** import the repository in Vercel. `vercel.json` has the build settings.
-- **Android app:** GitHub → Actions → Build Android app → Run workflow, then download the APK from the finished run.
+- **Android app:** GitHub → Actions → Build and release Android APK → Run workflow. Set the repository Actions secret `EXPO_TOKEN` to your Expo access token. The workflow uses the default Expo account associated with the token. For a particular organization, enter the Expo account slug when starting the run or set the repository variable `EXPO_ACCOUNT` (or `EXPO_PROJECT_ID` for an existing project). The workflow builds and verifies a signed APK with EAS, uploads it to the run's artifacts, and publishes it under GitHub Releases.
+
+  Before the first CI build, make sure the linked Expo project has an Android signing keystore for `com.alfarooq.counter`. If it has no credentials, run `npx eas-cli@28.5.0 credentials:configure-build --platform android --profile apk` from `frontend/` while logged into the same Expo account. Reuse the same signing key for updates to installed copies.
 
 ## Checks
 
