@@ -1,6 +1,6 @@
 import { withManagementLock } from '../../components/ManagementLock';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Platform, Pressable, View } from 'react-native';
 
 import { messageOf } from '../../api/client';
 import { AppButton } from '../../components/AppButton';
@@ -17,7 +17,11 @@ const PAPERS: Paper[] = [58, 80];
 
 /** The bill printer of this device: paper width, and on Android the Bluetooth printer. */
 function PrinterScreen() {
+  const [mode, setMode] = useState<'bluetooth' | 'wifi' | null>(null);
   const [systemError, setSystemError] = useState('');
+  const printer = usePrinterStore(s => s.printer);
+  const setPrinter = usePrinterStore(s => s.setPrinter);
+  const [remove, setRemove] = useState(false);
   const paper = usePrinterStore((s) => s.paper);
   const setPaper = usePrinterStore((s) => s.setPaper);
   return (
@@ -29,20 +33,30 @@ function PrinterScreen() {
           ))}
         </View>
       </Panel>
-      {hasNetworkPrinter ? <WifiPanel paper={paper} /> : null}
-      {hasBluetooth ? (
-        <BluetoothPanel paper={paper} />
-      ) : (
-        <Panel title="How bills print here">
-          <AppButton label="Choose system printer" variant="outline" onPress={() => void printHtml('<html><body><h2>Craving Point</h2><p>Printer test</p></body></html>').catch(e => setSystemError(messageOf(e)))} />
-          {systemError ? <Notice bad text={systemError} /> : null}
-          <Txt size={14} color={colors.muted}>
-            {Platform.OS === 'web'
-              ? 'Print opens the browser’s print window. Choose your receipt printer there once, with the paper size above and no margins. Bluetooth printers work in the Android app.'
-              : 'Print opens the phone’s print window. Direct Bluetooth printing works in the installed Android app.'}
-          </Txt>
-        </Panel>
-      )}
+      <Panel title="Printer devices" note="Choose the printer used for bills on this device.">
+        {printer ? <Txt size={15} weight="semibold">Selected · {printer.name}</Txt> : <Txt size={14} color={colors.muted}>No direct printer selected.</Txt>}
+        <AppButton label="Pair a device" onPress={() => { setMode(mode ? null : (hasBluetooth ? 'bluetooth' : 'wifi')); setRemove(false); }} />
+        <AppButton label="Remove a device" variant="outline" onPress={() => { setRemove(v => !v); setMode(null); }} />
+        {remove ? <>
+          {printer ? <AppButton label={'Remove ' + printer.name + ' from this app'} variant="outline" onPress={() => { setPrinter(null); setRemove(false); }} />
+            : <Txt size={14} color={colors.muted}>No saved printer to remove.</Txt>}
+          {hasBluetooth ? <AppButton label="Manage paired Bluetooth devices" variant="outline" onPress={() => void openBluetoothSettings()} /> : null}
+        </> : null}
+        {mode ? <View style={styles.row}>
+          <AppButton label="Bluetooth" variant={mode === 'bluetooth' ? 'solid' : 'outline'} onPress={() => setMode('bluetooth')} style={styles.flex} />
+          <AppButton label="Wi-Fi" variant={mode === 'wifi' ? 'solid' : 'outline'} onPress={() => setMode('wifi')} style={styles.flex} />
+        </View> : null}
+      </Panel>
+      {mode === 'bluetooth' ? hasBluetooth ? <BluetoothPanel paper={paper} /> :
+        <Panel title="Bluetooth printer"><Txt size={14} color={colors.muted}>Direct Bluetooth printing requires the Android app. Pair the printer in Android Bluetooth settings, then select it in the app.</Txt></Panel> : null}
+      {mode === 'wifi' ? hasNetworkPrinter ? <>
+        {Platform.OS === 'android' ? <AppButton label="Open Wi-Fi settings" variant="outline" onPress={() => void Linking.sendIntent('android.settings.WIFI_SETTINGS').catch(() => Linking.openSettings())} /> : null}
+        <WifiPanel paper={paper} />
+      </> : <Panel title="Wi-Fi printer" note="Connect this device and the printer to the same network. Choose the printer in the system print window.">
+        <AppButton label="Choose system printer" variant="outline" onPress={() => void printHtml('<html><body><h2>Craving Point</h2><p>Printer test</p></body></html>').catch(e => setSystemError(messageOf(e)))} />
+        {systemError ? <Notice bad text={systemError} /> : null}
+        <Txt size={13} color={colors.muted}>The browser or phone controls printer selection. Direct Wi-Fi setup is available in the Android app for ESC/POS printers.</Txt>
+      </Panel> : null}
     </ManageScreen>
   );
 }
