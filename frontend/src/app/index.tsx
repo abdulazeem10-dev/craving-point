@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton, PressScale } from '../components/AppButton';
@@ -120,16 +120,20 @@ export default function HomeScreen() {
         ]}
       >
         <View style={styles.brandRow}>
-          <View style={styles.logo}>
-            <Txt size={isTablet ? 24 : 20} weight="bold" color="#FFFFFF">
-              {restaurant.name
-                .split(/[\s-]+/)
-                .map((w) => w[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase()}
-            </Txt>
-          </View>
+          {restaurant.name.trim().toLowerCase() === 'craving point' ? (
+            <Image source={require('../../assets/icon.png')} style={styles.logo} resizeMode="cover" accessibilityLabel="Craving Point logo" />
+          ) : (
+            <View style={styles.logo}>
+              <Txt size={isTablet ? 24 : 20} weight="bold" color="#FFFFFF">
+                {restaurant.name
+                  .split(/[\s-]+/)
+                  .map((w) => w[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </Txt>
+            </View>
+          )}
           <View style={{ flex: 1 }}>
             <Txt size={isTablet ? 24 : 20} weight="bold">
               {restaurant.name}
