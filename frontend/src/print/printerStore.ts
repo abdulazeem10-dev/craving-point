@@ -8,6 +8,7 @@ export type Paper = 58 | 80;
 export interface SavedPrinter {
   name: string;
   address: string;
+  transport?: 'bluetooth' | 'wifi';
 }
 
 interface PrinterState {

@@ -1,13 +1,15 @@
 import { withManagementLock } from '../../components/ManagementLock';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, Platform, Pressable, View } from 'react-native';
 
 import { messageOf } from '../../api/client';
 import { AppButton } from '../../components/AppButton';
 import { Icon } from '../../components/Icon';
 import { Chip, EmptyText, ManageScreen, Notice, Panel } from '../../components/manage/ManageScreen';
 import { Txt } from '../../components/Txt';
-import { findDevices, hasBluetooth, openBluetoothSettings, printTest, type Devices } from '../../print/bluetooth';
+import { findDevices, hasBluetooth, hasNetworkPrinter, openBluetoothSettings, printTest, validPrinterIp, type Devices } from '../../print/bluetooth';
+import { TextField } from '../../components/manage/TextField';
+import { printHtml } from '../../print/printHtml';
 import { usePrinterStore, type Paper } from '../../print/printerStore';
 import { colors, radius, themedStyles } from '../../theme';
 
@@ -15,6 +17,7 @@ const PAPERS: Paper[] = [58, 80];
 
 /** The bill printer of this device: paper width, and on Android the Bluetooth printer. */
 function PrinterScreen() {
+  const [systemError, setSystemError] = useState('');
   const paper = usePrinterStore((s) => s.paper);
   const setPaper = usePrinterStore((s) => s.setPaper);
   return (
@@ -26,10 +29,13 @@ function PrinterScreen() {
           ))}
         </View>
       </Panel>
+      {hasNetworkPrinter ? <WifiPanel paper={paper} /> : null}
       {hasBluetooth ? (
         <BluetoothPanel paper={paper} />
       ) : (
         <Panel title="How bills print here">
+          <AppButton label="Choose system printer" variant="outline" onPress={() => void printHtml('<html><body><h2>Craving Point</h2><p>Printer test</p></body></html>').catch(e => setSystemError(messageOf(e)))} />
+          {systemError ? <Notice bad text={systemError} /> : null}
           <Txt size={14} color={colors.muted}>
             {Platform.OS === 'web'
               ? 'Print opens the browser’s print window. Choose your receipt printer there once, with the paper size above and no margins. Bluetooth printers work in the Android app.'
@@ -53,12 +59,22 @@ function BluetoothPanel({ paper }: { paper: Paper }) {
   const [found, setFound] = useState<Devices | null>(null);
   const [search, setSearch] = useState(0);
   const [testing, setTesting] = useState(false);
+  const beforePair = useRef<Set<string> | null>(null);
   const [result, setResult] = useState<{ text: string; bad?: boolean } | null>(null);
 
   useEffect(() => {
     let current = true;
     findDevices().then(
-      (d) => current && setFound(d),
+      (d) => {
+        if (!current) return;
+        setFound(d);
+        if (beforePair.current && d.state === 'ready') {
+          const added = d.devices.filter(x => !beforePair.current?.has(x.address));
+          const chosen = added.find(x => x.isPrinter) ?? (added.length === 1 ? added[0] : undefined);
+          if (chosen) { setPrinter({ name: chosen.name, address: chosen.address, transport: 'bluetooth' }); setResult({ text: 'Printer selected. Print a test to check it.' }); }
+          beforePair.current = null;
+        }
+      },
       (e) => {
         if (!current) return;
         setFound({ state: 'ready', devices: [] });
@@ -68,14 +84,21 @@ function BluetoothPanel({ paper }: { paper: Paper }) {
     return () => {
       current = false;
     };
-  }, [search]);
+  }, [search, setPrinter]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') setSearch(n => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
 
   const test = async () => {
     if (!printer || testing) return;
     setTesting(true);
     setResult(null);
     try {
-      await printTest(printer.address, paper);
+      await printTest(printer.address, paper, printer.transport);
       setResult({ text: `Sent to ${printer.name}. The numbers on the slip should fill one line.` });
     } catch (e) {
       setResult({ bad: true, text: messageOf(e) });
@@ -94,7 +117,7 @@ function BluetoothPanel({ paper }: { paper: Paper }) {
         return (
           <Pressable
             key={d.address}
-            onPress={() => setPrinter({ name: d.name, address: d.address })}
+            onPress={() => setPrinter({ name: d.name, address: d.address, transport: 'bluetooth' })}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
             accessibilityLabel={d.name}
@@ -114,7 +137,7 @@ function BluetoothPanel({ paper }: { paper: Paper }) {
         );
       })}
       {result ? <Notice {...result} /> : null}
-      {printer ? <AppButton label={testing ? 'Printing…' : 'Print a test'} onPress={test} disabled={testing} /> : null}
+      {printer && printer.transport !== 'wifi' ? <AppButton label={testing ? 'Printing…' : 'Print a test'} onPress={test} disabled={testing} /> : null}
       <View style={styles.row}>
         <AppButton
           label="Search again"
@@ -127,11 +150,34 @@ function BluetoothPanel({ paper }: { paper: Paper }) {
           }}
           style={styles.flex}
         />
-        <AppButton label="Pair a printer" variant="outline" fontSize={14} onPress={() => void openBluetoothSettings()} style={styles.flex} />
+        <AppButton label="Pair new printer" variant="outline" fontSize={14} onPress={() => { beforePair.current = new Set(found?.devices.map(d => d.address) ?? []); void openBluetoothSettings(); }} style={styles.flex} />
       </View>
-      {printer ? <AppButton label={`Stop using ${printer.name}`} variant="light" fontSize={14} onPress={() => setPrinter(null)} /> : null}
+      {printer && printer.transport !== 'wifi' ? <AppButton label={`Stop using ${printer.name}`} variant="light" fontSize={14} onPress={() => setPrinter(null)} /> : null}
     </Panel>
   );
+}
+
+function WifiPanel({ paper }: { paper: Paper }) {
+  const printer = usePrinterStore(s => s.printer);
+  const setPrinter = usePrinterStore(s => s.setPrinter);
+  const [ip, setIp] = useState(printer?.transport === 'wifi' ? printer.address : '');
+  const [result, setResult] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const test = async () => {
+    if (!validPrinterIp(ip)) { setResult({ bad: true, text: 'Enter a valid local printer IPv4 address.' }); return; }
+    setBusy(true); setResult(null);
+    try {
+      await printTest(ip, paper, 'wifi');
+      setPrinter({ name: 'Wi-Fi ' + ip, address: ip, transport: 'wifi' });
+      setResult({ text: 'Test sent and Wi-Fi printer saved for this device.' });
+    } catch (e) { setResult({ bad: true, text: messageOf(e) }); }
+    finally { setBusy(false); }
+  };
+  return <Panel title="Wi-Fi printer" note="Enter the printer’s local IP address. ESC/POS printers must support raw printing on port 9100.">
+    <TextField label="Printer IP address" value={ip} onChangeText={setIp} keyboardType="decimal-pad" autoCapitalize="none" placeholder="192.168.1.100" />
+    <AppButton label={busy ? 'Sending test…' : 'Test and save Wi-Fi printer'} disabled={busy} onPress={() => void test()} />
+    {result ? <Notice {...result} /> : null}
+  </Panel>;
 }
 
 const styles = themedStyles(() => ({

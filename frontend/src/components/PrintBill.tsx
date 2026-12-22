@@ -49,7 +49,7 @@ function PrintSheet({ order, onClose }: { order: Order; onClose: () => void }) {
     if (!printer) return;
     let current = true;
     const { paper } = usePrinterStore.getState();
-    printBillOn(printer.address, order, useSettingsStore.getState().restaurant, paper).then(
+    printBillOn(printer.address, order, useSettingsStore.getState().restaurant, paper, printer.transport).then(
       () => {
         if (!current) return;
         showToast(`Printed on ${printer.name}`);
@@ -77,7 +77,7 @@ function PrintSheet({ order, onClose }: { order: Order; onClose: () => void }) {
             </View>
           ) : (
             <Txt size={14} color={error ? colors.red : colors.muted}>
-              {error ?? 'No Bluetooth printer is set up yet. Choose it once and every bill prints straight away.'}
+              {error ?? 'No printer is set up yet. Choose one and every bill prints straight away.'}
             </Txt>
           )}
           {error ? (
@@ -92,7 +92,7 @@ function PrintSheet({ order, onClose }: { order: Order; onClose: () => void }) {
           {printing ? null : (
             <>
               <AppButton
-                label="Set up Bluetooth printer"
+                label="Set up printer"
                 variant={error ? 'outline' : 'solid'}
                 onPress={() =>
                   close(() => {

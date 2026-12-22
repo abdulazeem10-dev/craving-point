@@ -23,6 +23,8 @@ interface NativePrinter {
   isEnabled(): boolean;
   getPairedPrinters(): Promise<PairedDevice[]>;
   print(address: string, data: Uint8Array): Promise<boolean>;
+  printNetwork?(address: string, data: Uint8Array): Promise<boolean>;
+  printNetworkWatermarkedBill?(address: string, title: string, lines: string[], logo: Uint8Array, width: number): Promise<boolean>;
   printWatermarkedBill(address: string, title: string, lines: string[], logo: Uint8Array, width: number): Promise<boolean>;
 }
 
@@ -101,7 +103,22 @@ async function send(address: string, data: Uint8Array) {
   await native.print(address, data);
 }
 
-export async function printBillOn(address: string, order: Order, shop: RestaurantDetails, paper: Paper) {
+export const hasNetworkPrinter = Boolean(native?.printNetwork);
+export function validPrinterIp(ip: string) {
+  const p = ip.split('.');
+  if (p.length !== 4 || p.some(x => !/^\d{1,3}$/.test(x) || Number(x) > 255 || String(Number(x)) !== x)) return false;
+  const [a, b] = p.map(Number);
+  return a === 10 || a === 192 && b === 168 || a === 172 && b >= 16 && b <= 31;
+}
+export async function printBillOn(address: string, order: Order, shop: RestaurantDetails, paper: Paper, transport?: 'bluetooth' | 'wifi') {
+  if (transport === 'wifi') {
+    if (!native?.printNetwork) throw new Error('Update the Android app to print over Wi-Fi.');
+    if (hasReceiptLogo(shop.name) && native.printNetworkWatermarkedBill) {
+      const lines = receiptText(order, { ...shop, name: '' }, charsOn(paper), true).slice(1);
+      await native.printNetworkWatermarkedBill(address, printable(shop.name), lines, receiptLogoRaster(), paper === 80 ? 576 : 384);
+    } else await native.printNetwork(address, billBytes(order, shop, paper));
+    return;
+  }
   if (native && hasReceiptLogo(shop.name) && typeof native.printWatermarkedBill === 'function') {
     const lines = receiptText(order, { ...shop, name: '' }, charsOn(paper), true).slice(1);
     await native.printWatermarkedBill(address, printable(shop.name), lines, receiptLogoRaster(), paper === 80 ? 576 : 384);
@@ -110,12 +127,10 @@ export async function printBillOn(address: string, order: Order, shop: Restauran
   return send(address, billBytes(order, shop, paper));
 }
 
-export function printTest(address: string, paper: Paper) {
+export function printTest(address: string, paper: Paper, transport?: 'bluetooth' | 'wifi') {
   const width = charsOn(paper);
   const line = `${'-'.repeat(width)}\n`;
-  return send(
-    address,
-    toBytes([
+  const bytes = toBytes([
       RESET,
       CENTER,
       BOLD,
@@ -127,6 +142,10 @@ export function printTest(address: string, paper: Paper) {
       `${'1234567890'.repeat(5).slice(0, width)}\n`,
       line,
       END,
-    ]),
-  );
+    ]);
+  if (transport === 'wifi') {
+    if (!native?.printNetwork) throw new Error('Update the Android app to print over Wi-Fi.');
+    return native.printNetwork(address, bytes);
+  }
+  return send(address, bytes);
 }

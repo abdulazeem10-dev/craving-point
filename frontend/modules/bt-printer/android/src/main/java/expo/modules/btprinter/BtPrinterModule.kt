@@ -65,6 +65,13 @@ class BtPrinterModule : Module() {
       printBytes(address, renderWatermarkedBill(title, lines, logo, width))
     }
 
+    AsyncFunction("printNetwork") { address: String, data: ByteArray ->
+      printNetwork(address, data)
+    }
+    AsyncFunction("printNetworkWatermarkedBill") { address: String, title: String, lines: List<String>, logo: ByteArray, width: Int ->
+      printNetwork(address, renderWatermarkedBill(title, lines, logo, width))
+    }
+
     AsyncFunction("disconnect") {
       synchronized(lock) { closeSocket() }
       true
@@ -73,6 +80,24 @@ class BtPrinterModule : Module() {
     OnDestroy {
       synchronized(lock) { closeSocket() }
     }
+  }
+
+  private fun printNetwork(address: String, data: ByteArray): Boolean {
+    val parts = address.split(".").map { it.toIntOrNull() ?: -1 }
+    require(parts.size == 4 && parts.all { it in 0..255 } &&
+      (parts[0] == 10 || parts[0] == 192 && parts[1] == 168 || parts[0] == 172 && parts[1] in 16..31)) {
+      "Enter a private local IPv4 printer address."
+    }
+    try {
+      java.net.Socket().use { socket ->
+        socket.connect(java.net.InetSocketAddress(address, 9100), 7000)
+        socket.soTimeout = 7000
+        socket.getOutputStream().apply { write(data); flush() }
+      }
+    } catch (e: IOException) {
+      throw PrinterException("ERR_NETWORK_PRINT", "Could not reach the printer on port 9100. Check its IP and Wi-Fi connection.", e)
+    }
+    return true
   }
 
   private fun printBytes(address: String, data: ByteArray): Boolean {
