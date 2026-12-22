@@ -18,6 +18,7 @@ export function CheckRow({ label, detail, checked, onChange }: Props) {
       onPress={() => onChange(!checked)}
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
+      aria-checked={checked}
       accessibilityLabel={label}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
     >

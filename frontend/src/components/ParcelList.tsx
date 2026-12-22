@@ -5,13 +5,14 @@ import Animated, { Easing, FadeOut, LinearTransition } from 'react-native-reanim
 
 import { useLayout } from '../hooks/useLayout';
 import { useNow } from '../hooks/useNow';
+import { can, useProfile } from '../store/access';
 import { countLines, dueOf, useOrderStore, type Order } from '../store/orderStore';
 import { showToast } from '../store/toastStore';
 import { colors, themedStyles } from '../theme';
 import { formatRupees, formatSince, formatTime, plural } from '../utils/format';
 import { formatPhone } from '../utils/phone';
 import { Icon, orderTypeIcon } from './Icon';
-import { PaidToggle } from './PaidToggle';
+import { PaidChip, PaidToggle } from './PaidToggle';
 import { PaySheet } from './PaySheet';
 import { SwipeToComplete } from './SwipeToComplete';
 import { Txt } from './Txt';
@@ -33,13 +34,15 @@ interface Ask {
  */
 export function ParcelList({ orders, showType = false }: { orders: Order[]; showType?: boolean }) {
   const { isTablet } = useLayout();
+  const profile = useProfile();
+  const collects = can(profile, 'billing') || can(profile, 'payments');
   const setPayment = useOrderStore((s) => s.setPayment);
   const completeOrder = useOrderStore((s) => s.completeOrder);
   const now = useNow();
   const [ask, setAsk] = useState<Ask | null>(null);
 
   const complete = (order: Order) => {
-    if (order.paid) {
+    if (order.paid || !collects) {
       completeOrder(order.no);
       return true;
     }
@@ -97,11 +100,11 @@ export function ParcelList({ orders, showType = false }: { orders: Order[]; show
                   )}
                 </View>
               </Pressable>
-              <PaidToggle
+              {collects ? <PaidToggle
                 paid={o.paid}
                 onToggle={() => (o.paid ? setPayment(o.no, null) : setAsk({ order: o }))}
                 size={isTablet ? 56 : 50}
-              />
+              /> : <PaidChip paid={o.paid} />}
             </SwipeToComplete>
           </Animated.View>
         );

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { validSession } from '../api/client';
 
 interface AuthState {
   token: string | null;
@@ -25,6 +26,9 @@ export const useAuthStore = create<AuthState>()(
       name: 'alfarooq-pos/auth',
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => ({ token: s.remember ? s.token : null, remember: s.remember, lastLogin: s.lastLogin }),
+      onRehydrateStorage: () => (state) => {
+        if (state?.token && !validSession(state.token)) state.clear();
+      },
     },
   ),
 );

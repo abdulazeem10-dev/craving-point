@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLayout } from '../../hooks/useLayout';
+import { can, useProfile } from '../../store/access';
 import { activeOfType, useOrderStore, type CounterType } from '../../store/orderStore';
 import { colors, shadowLifted, themedStyles } from '../../theme';
 import { AppButton } from '../AppButton';
@@ -28,6 +29,7 @@ const COPY: Record<CounterType, { hint: string; empty: string; emptyHint: string
 export function ActiveOrdersView({ type }: { type: CounterType }) {
   const insets = useSafeAreaInsets();
   const { isTablet, gutter, maxContent } = useLayout();
+  const bills = can(useProfile(), 'billing');
   const orders = useOrderStore((s) => s.orders);
   const startNewOrder = useOrderStore((s) => s.startNewOrder);
   const list = useMemo(() => activeOfType(orders, type), [orders, type]);
@@ -75,13 +77,13 @@ export function ActiveOrdersView({ type }: { type: CounterType }) {
             left={isTablet ? <Icon name="archive" size={20} color={colors.red} /> : undefined}
             style={styles.flex}
           />
-          <AppButton
+          {bills ? <AppButton
             label="New order"
             onPress={newOrder}
             height={isTablet ? 60 : 54}
             left={<Icon name="plus" size={20} color="#FFFFFF" strokeWidth={2.4} />}
             style={styles.flex}
-          />
+          /> : null}
         </View>
       </View>
     </View>

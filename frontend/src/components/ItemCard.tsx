@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { View } from 'react-native';
 
 import { hasHalf, plainName, startingPrice, variantsOf, type MenuItem, type PriceList } from '../data/menu';
@@ -11,7 +12,7 @@ import { Txt } from './Txt';
 
 interface Props {
   item: MenuItem;
-  onPress: () => void;
+  onPress: (item: MenuItem) => void;
   /** 'row' = picture left (phones). 'tile' = picture on top (tablet grid). */
   layout: 'row' | 'tile';
   /** How many of this item are already in the cart. */
@@ -89,7 +90,7 @@ function CartBadge({ n, left }: { n: number; left?: boolean }) {
   );
 }
 
-export function ItemCard({ item, onPress, layout, inCart = 0, list, soldOut = false }: Props) {
+export const ItemCard = memo(function ItemCard({ item, onPress, layout, inCart = 0, list, soldOut = false }: Props) {
   const multi = variantsOf(item).length > 1 || hasHalf(item, list);
   // Cold drinks and water have no name of their own: the price is the title.
   const title = item.priceTitle ? formatRupees(startingPrice(item, list)) : item.name;
@@ -97,7 +98,7 @@ export function ItemCard({ item, onPress, layout, inCart = 0, list, soldOut = fa
 
   if (layout === 'tile') {
     return (
-      <PressScale onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} outerStyle={styles.tileOuter} disabled={soldOut} style={[styles.card, styles.tile, soldOut && styles.soldOut]}>
+      <PressScale onPress={() => onPress(item)} accessibilityRole="button" accessibilityLabel={a11y} outerStyle={styles.tileOuter} disabled={soldOut} style={[styles.card, styles.tile, soldOut && styles.soldOut]}>
         <View style={styles.tileArt}>
           <FoodImage item={item} width={150} />
         </View>
@@ -114,7 +115,7 @@ export function ItemCard({ item, onPress, layout, inCart = 0, list, soldOut = fa
   }
 
   return (
-    <PressScale onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} outerStyle={styles.tileOuter} disabled={soldOut} style={[styles.card, styles.row, soldOut && styles.soldOut]}>
+    <PressScale onPress={() => onPress(item)} accessibilityRole="button" accessibilityLabel={a11y} outerStyle={styles.tileOuter} disabled={soldOut} style={[styles.card, styles.row, soldOut && styles.soldOut]}>
       <View style={styles.rowArt}>
         <FoodImage item={item} width={92} />
       </View>
@@ -128,7 +129,7 @@ export function ItemCard({ item, onPress, layout, inCart = 0, list, soldOut = fa
       <CartBadge n={inCart} left />
     </PressScale>
   );
-}
+});
 
 const styles = themedStyles(() => ({
   card: {

@@ -1,6 +1,7 @@
 import { useAuthStore } from '../store/authStore';
+import { useOrderStore } from '../store/orderStore';
 import { startSession } from '../sync/docStore';
-import { api, isPlatformToken } from './client';
+import { accountKey, api, ApiError, claimsOf, INTERACTIVE_TIMEOUT_MS, isPlatformToken, validSession } from './client';
 
 interface LoginAnswer {
   token: string;
@@ -8,11 +9,17 @@ interface LoginAnswer {
   mustChangePassword?: boolean;
 }
 
-export const askToken = (login: string, password: string) =>
-  api<LoginAnswer>('/auth/login', { method: 'POST', body: { email: login.trim(), password } });
+export async function askToken(login: string, password: string) {
+  const answer = await api<LoginAnswer>('/auth/login', { method: 'POST', body: { email: login.trim(), password }, timeoutMs: INTERACTIVE_TIMEOUT_MS });
+  if (typeof answer?.token !== 'string' || !validSession(answer.token) || claimsOf(answer.token)?.role !== answer.role) {
+    throw new ApiError('The server returned an invalid sign-in response. Please try again.', 502);
+  }
+  return answer;
+}
 
 /** Keeps the sign-in and loads the restaurant. The screens follow on their own: see `app/_layout.tsx`. */
 export async function openSession(token: string, remember: boolean, login: string) {
+  useOrderStore.getState().bindCart(accountKey(token));
   useAuthStore.getState().signIn(token, remember, login.trim());
   if (!isPlatformToken(token)) await startSession();
 }

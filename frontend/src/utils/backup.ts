@@ -1,4 +1,4 @@
-import { restaurantIdOf } from '../api/client';
+import { restaurantIdOf, validSession } from '../api/client';
 import { currentToken } from '../store/authStore';
 import { ORDER_TYPE_LABEL, useOrderStore } from '../store/orderStore';
 import { orderNoOf } from '../sync/convert';
@@ -15,6 +15,12 @@ const APP = 'al-farooq-pos';
 
 const fileSafe = (s: string) => s.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'Restaurant';
 const restaurantName = () => useDocStore.getState().profile.name || 'Restaurant';
+function requireOwner() {
+  const { loaded, profile, syncBlocked } = useDocStore.getState();
+  if (!loaded || profile.role !== 'restaurant_admin' || !validSession(currentToken()) || syncBlocked?.kind === 'auth') {
+    throw new Error('Only the restaurant owner can manage backups.');
+  }
+}
 
 export interface BackupFile {
   name: string;
@@ -25,6 +31,7 @@ export interface BackupFile {
 
 /** Everything the restaurant has on the server, as one file. */
 export function createBackup(): BackupFile {
+  requireOwner();
   const { data } = useDocStore.getState();
   const restaurant = restaurantName();
   const prefix = `CravingPoint-Backup-${fileSafe(restaurant)}-`;
@@ -92,22 +99,27 @@ const undoKey = () => `${restaurantIdOf(currentToken())}-before-restore`;
 
 /** Replaces the restaurant's data, on every device. What was there is kept here for `undoRestore`. */
 export async function restoreBackup(b: PickedBackup) {
+  requireOwner();
   const now = useDocStore.getState().data;
   await writeLocal(undoKey(), { data: now, profile: { name: String(Date.now()) }, pendingSync: false, syncBase: null });
   // Order numbers never go back: a number on a printed bill must not be used twice.
-  await replaceAllData({ ...b.data, nextOrderNo: Math.max(Number(now.nextOrderNo) || 1, Number(b.data.nextOrderNo) || 1) });
+  if (!(await replaceAllData({ ...b.data, nextOrderNo: Math.max(Number(now.nextOrderNo) || 1, Number(b.data.nextOrderNo) || 1) }))) {
+    throw new Error('The restored data could not be saved. The previous copy is available to undo.');
+  }
 }
 
 /** When the copy from before the last restore was made, or null. */
 export async function undoCopyAt(): Promise<number | null> {
+  requireOwner();
   const copy = await readLocal(undoKey());
   return copy ? Number(copy.profile?.name) || null : null;
 }
 
 export async function undoRestore() {
+  requireOwner();
   const copy = await readLocal(undoKey());
   if (!copy) return;
-  await replaceAllData(copy.data);
+  if (!(await replaceAllData(copy.data))) throw new Error('The previous copy could not be saved. Try again.');
   await deleteLocal(undoKey());
 }
 

@@ -44,9 +44,13 @@ export function HomeMenu({ top, right, items, onClose }: Props) {
     (after?: () => void) => {
       if (closing.get()) return;
       closing.set(true);
+      if (after) {
+        onClose();
+        after();
+        return;
+      }
       const done = () => {
         onClose();
-        after?.();
       };
       p.set(withTiming(0, { duration: 120, easing: EASE_OUT }, () => scheduleOnRN(done)));
     },

@@ -5,7 +5,13 @@ export function phoneKey(phone: string): string {
 }
 
 /** A mobile number or a landline with its STD code: at least 10 digits. */
-export const isValidPhone = (phone: string) => phone.replace(/\D/g, '').length >= 10;
+export function isValidPhone(phone: string): boolean {
+  if (/[^\d+\s().-]/.test(phone)) return false;
+  let digits = phone.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  return /^\d{10}$/.test(digits) && !/^([0-9])\1{9}$/.test(digits) && /^[1-9]/.test(digits);
+}
 
 /**
  * "98765 43210" for a mobile number, also when typed as +91… or 0…; anything else (a landline) as typed.

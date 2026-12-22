@@ -23,7 +23,14 @@ export function FoodImage({ item, width }: { item: MenuItem; width: number }) {
             style: webImageStyle,
           })
         ) : (
-          <Image source={item.image} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+          <Image
+            source={item.image}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+            resizeMethod={Platform.OS === 'android' ? 'resize' : undefined}
+            fadeDuration={0}
+            accessibilityIgnoresInvertColors
+          />
         )}
       </View>
     );

@@ -7,10 +7,10 @@ export type Permission = 'billing' | 'orders' | 'payments' | 'menu' | 'inventory
 /** Parts of the app the super admin can switch off for a restaurant. */
 const featureOn = (p: Profile, name: string) => p.features?.[name] !== false;
 
-export const isOwner = (p: Profile) => p.role !== 'restaurant_staff';
+export const isOwner = (p: Profile) => p.role === 'restaurant_admin';
 
 /** The owner may do everything; staff only what was ticked for them. */
-export const can = (p: Profile, permission: Permission) => isOwner(p) || (p.permissions ?? []).includes(permission);
+export const can = (p: Profile, permission: Permission) => isOwner(p) || (p.role === 'restaurant_staff' && (p.permissions ?? []).includes(permission));
 
 /** Each page behind the Home menu button, and whether this sign-in sees it. */
 export function pagesFor(p: Profile) {

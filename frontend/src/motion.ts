@@ -16,14 +16,14 @@ export const ease = {
 
 /** Durations in ms. Exits are always quicker than entrances. */
 export const duration = {
-  pressIn: 110,
-  pressOut: 160,
+  pressIn: 70,
+  pressOut: 100,
   barIn: 260,
   barOut: 180,
-  sheetIn: 320,
-  sheetOut: 220,
-  cardIn: 240,
-  cardOut: 170,
+  sheetIn: 180,
+  sheetOut: 130,
+  cardIn: 160,
+  cardOut: 120,
 };
 
 /** The native driver isn't available on web. */

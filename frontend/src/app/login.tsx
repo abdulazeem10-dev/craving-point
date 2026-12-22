@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, Pressable, View } from 'react-native';
 
 import { messageOf, wakeServer } from '../api/client';
 import { askToken, openSession } from '../api/session';
@@ -20,27 +20,20 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [slow, setSlow] = useState(false);
+  const signingIn = useRef(false);
   const [error, setError] = useState<string | null>(null);
   /** Signed in with a temporary password: it only works for choosing a new one. */
   const [setupToken, setSetupToken] = useState<string | null>(null);
 
   useEffect(wakeServer, []);
 
-  useEffect(() => {
-    if (!busy) return;
-    const t = setTimeout(() => setSlow(true), 5000);
-    return () => {
-      clearTimeout(t);
-      setSlow(false);
-    };
-  }, [busy]);
-
   const signIn = async () => {
-    if (busy) return;
+    if (signingIn.current) return;
     if (!login.trim() || !password) return setError('Enter your login and your password.');
+    signingIn.current = true;
     setBusy(true);
     setError(null);
+    Keyboard.dismiss();
     try {
       const answer = await askToken(login, password);
       if (answer.mustChangePassword) setSetupToken(answer.token);
@@ -48,6 +41,7 @@ export default function LoginScreen() {
     } catch (e) {
       setError(messageOf(e));
     } finally {
+      signingIn.current = false;
       setBusy(false);
     }
   };
@@ -104,12 +98,13 @@ export default function LoginScreen() {
       </View>
       <CheckRow label="Keep me signed in on this device" checked={remember} onChange={setRemember} />
       {error ? <Notice bad text={error} /> : null}
-      {slow ? (
-        <Txt size={13} color={colors.muted}>
-          Waking up the server. The first sign-in after a quiet time can take a minute.
-        </Txt>
-      ) : null}
-      <AppButton label={busy ? 'Signing in…' : 'Sign in'} onPress={signIn} disabled={busy} />
+      <AppButton
+        label={busy ? 'Signing in…' : 'Sign in'}
+        onPress={signIn}
+        disabled={busy}
+        accessibilityState={{ busy, disabled: busy }}
+        left={busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : undefined}
+      />
     </AuthCard>
   );
 }

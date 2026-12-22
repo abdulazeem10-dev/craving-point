@@ -1,4 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
 
 /**
  * What the menu and the item pop-up add dishes to, read from the route:
@@ -10,9 +11,11 @@ export type OrderTarget = { kind: 'cart' } | { kind: 'order'; no: number } | { k
 
 export function useOrderTarget(): OrderTarget {
   const { order, table } = useLocalSearchParams<{ order?: string; table?: string }>();
-  if (order) return { kind: 'order', no: Number(order) };
-  if (table) return { kind: 'table', table: Number(table) };
-  return { kind: 'cart' };
+  return useMemo(() => {
+    if (order) return { kind: 'order', no: Number(order) };
+    if (table) return { kind: 'table', table: Number(table) };
+    return { kind: 'cart' };
+  }, [order, table]);
 }
 
 /** Route params that carry a target on to the next screen. */

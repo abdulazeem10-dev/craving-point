@@ -5,7 +5,7 @@ import type { RestaurantDetails } from '../data/menu';
 import { areaIn, buildTables, type AcCharge, type Area, type TableSetup } from '../data/tables';
 import { fromRestaurant, fromTableSetup, toAcCharge, toRestaurant, toTableSetup } from '../sync/convert';
 import { commit, useDocStore } from '../sync/docStore';
-import type { PosData, ServerBillSettings, ServerTableSetup } from '../sync/types';
+import type { PosData, Profile, ServerBillSettings, ServerTableSetup } from '../sync/types';
 
 interface SettingsState {
   /** Name, address and the other lines printed on the bill. */
@@ -21,14 +21,14 @@ interface SettingsState {
 const NO_BILL: ServerBillSettings = {};
 const NO_TABLES: ServerTableSetup = {};
 
-function fromDoc(data: PosData) {
+function fromDoc(data: PosData, profile: Profile) {
   const setup = data.tableSetup ?? NO_TABLES;
-  return { restaurant: toRestaurant(data.billSettings ?? NO_BILL), tables: toTableSetup(setup), acCharge: toAcCharge(setup) };
+  return { restaurant: toRestaurant(data.billSettings ?? NO_BILL, profile), tables: toTableSetup(setup), acCharge: toAcCharge(setup) };
 }
 
 /** Changed in Settings, shared by every device. Starts from `data/menu.ts` and `data/tables.ts`. */
 export const useSettingsStore = create<SettingsState>()(() => ({
-  ...fromDoc(useDocStore.getState().data),
+  ...fromDoc(useDocStore.getState().data, useDocStore.getState().profile),
   setRestaurant: (restaurant) => commit((d) => ({ billSettings: fromRestaurant(restaurant, d.billSettings) })),
   setTables: (tables, acCharge) =>
     // The total is also kept in `tableCount`, which older versions of the app read.
@@ -36,8 +36,8 @@ export const useSettingsStore = create<SettingsState>()(() => ({
 }));
 
 useDocStore.subscribe((s, before) => {
-  if (s.data.tableSetup !== before.data.tableSetup || s.data.billSettings !== before.data.billSettings) {
-    useSettingsStore.setState(fromDoc(s.data));
+  if (s.data.tableSetup !== before.data.tableSetup || s.data.billSettings !== before.data.billSettings || s.profile !== before.profile) {
+    useSettingsStore.setState(fromDoc(s.data, s.profile));
   }
 });
 

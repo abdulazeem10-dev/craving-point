@@ -14,6 +14,7 @@ import { usePrintBill } from '../../components/PrintBill';
 import { Txt } from '../../components/Txt';
 import { useLayout } from '../../hooks/useLayout';
 import { paymentText } from '../../print/receiptText';
+import { can, useProfile } from '../../store/access';
 import { ORDER_TYPE_LABEL, countLines, dueOf, orderPlace, useOrderStore } from '../../store/orderStore';
 import { showToast } from '../../store/toastStore';
 import { colors, themedStyles } from '../../theme';
@@ -22,6 +23,9 @@ import { formatRupees, formatTime, plural } from '../../utils/format';
 /** Screen 14: what is in an order. Closed or cancelled orders get Resume; any order can be cancelled. */
 export default function OrderDetailsScreen() {
   const { no } = useLocalSearchParams<{ no: string }>();
+  const profile = useProfile();
+  const serves = can(profile, 'billing') || can(profile, 'orders');
+  const collects = can(profile, 'billing') || can(profile, 'payments');
   const { height, isTablet } = useLayout();
   const order = useOrderStore((s) => s.orders.find((o) => o.no === Number(no)));
   const resumeOrder = useOrderStore((s) => s.resumeOrder);
@@ -35,7 +39,7 @@ export default function OrderDetailsScreen() {
   const [paying, setPaying] = useState(false);
   const { print, sheet } = usePrintBill();
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/orders'));
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const resume = (close: CloseFn) => {
     if (!order) return;
@@ -65,8 +69,8 @@ export default function OrderDetailsScreen() {
   };
 
   // An open table pays at checkout; anything else that is not paid can be paid from here.
-  const canPay = order != null && view !== 'cancelled' && !order.paid && order.total > 0 && !(view === 'active' && order.type === 'dinein');
-  const canCancel = order != null && view !== 'cancelled';
+  const canPay = collects && order != null && view !== 'cancelled' && !order.paid && order.total > 0 && !(view === 'active' && order.type === 'dinein');
+  const canCancel = serves && order != null && view !== 'cancelled';
 
   return (
     <PopCard
@@ -123,7 +127,7 @@ export default function OrderDetailsScreen() {
                 canCall
                 // Details can be corrected while the order is still out, not after.
                 onEdit={
-                  view === 'active'
+                  serves && view === 'active'
                     ? () =>
                         close(() => {
                           router.back();
@@ -193,7 +197,7 @@ export default function OrderDetailsScreen() {
                   style={styles.flex}
                 />
               ) : null}
-              {view !== 'active' ? (
+              {serves && view !== 'active' ? (
                 <AppButton
                   label="Resume"
                   variant={canPay ? 'outline' : 'solid'}

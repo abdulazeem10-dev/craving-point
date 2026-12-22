@@ -5,7 +5,10 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { SizeKey, StyleKey, VariantKey } from '../data/menu';
 import { MAX_ORDERS_PER_TABLE, type Area } from '../data/tables';
 import { isSameDay } from '../utils/format';
-import { phoneKey } from '../utils/phone';
+import { isValidPhone, phoneKey } from '../utils/phone';
+import { can, type Permission } from './access';
+import { validSession } from '../api/client';
+import { currentToken } from './authStore';
 import { commit, useDocStore } from '../sync/docStore';
 import {
   addPayment,
@@ -121,6 +124,8 @@ export type Payment = PayMethod | null;
 export type ResumeResult = 'ok' | 'table-full' | 'table-removed' | 'missing';
 
 interface OrderState {
+  cartOwner: string | null;
+  bindCart: (owner: string | null) => void;
   /** Takeaway or delivery order being built. */
   cart: CartLine[];
   /** What the cart becomes at checkout. */
@@ -282,6 +287,10 @@ const addOrder = (order: ServerOrder, no: number) =>
   commit((d) => ({ orders: [order, ...d.orders], nextOrderNo: no + 1 }));
 
 const paidAs = (o: ServerOrder, payment: Payment) => (payment ? setPaid(o, payment) : setUnpaid(o));
+const may = (...permissions: Permission[]) => {
+  const { loaded, profile, syncBlocked } = useDocStore.getState();
+  return loaded && validSession(currentToken()) && syncBlocked?.kind !== 'auth' && permissions.some(permission => can(profile, permission));
+};
 
 /**
  * The counter. `orders` follows the restaurant's data (`sync/docStore.ts`); the cart and the open tab belong to
@@ -293,6 +302,11 @@ export const useOrderStore = create<OrderState>()(
       const find = (no: number) => get().orders.find((o) => o.no === no);
 
       return {
+        cartOwner: null,
+        bindCart: (owner) => {
+          if (owner === get().cartOwner && owner !== null) return;
+          set({ cartOwner: owner, cart: [], cartCustomer: null, cartType: 'takeaway', hub: 'dinein', tableArea: 'nonac' });
+        },
         cart: [],
         cartType: 'takeaway',
         cartCustomer: null,
@@ -307,17 +321,21 @@ export const useOrderStore = create<OrderState>()(
 
         setCartCustomer: (cartCustomer) => set({ cartCustomer }),
 
-        setOrderCustomer: (no, c) =>
-          saveOrder(no, (o) => ({ ...o, customer: c.name.trim(), customerPhone: c.phone.trim(), address: c.address.trim() })),
+        setOrderCustomer: (no, c) => {
+          if (may('billing', 'orders') && isValidPhone(c.phone) && c.address.trim()) {
+            saveOrder(no, (o) => ({ ...o, customer: c.name.trim(), customerPhone: c.phone.trim(), address: c.address.trim() }));
+          }
+        },
 
         addLine: (line, qty) => set((s) => ({ cart: mergeLine(s.cart, line, qty) })),
 
         changeQty: (key, delta) => set((s) => ({ cart: bumpQty(s.cart, key, delta) })),
 
         checkout: (payment) => {
+          if (!may('billing')) return null;
           const { cart, cartType, cartCustomer } = get();
           if (cart.length === 0) return null;
-          if (cartType === 'delivery' && !cartCustomer) return null;
+          if (cartType === 'delivery' && (!cartCustomer || !isValidPhone(cartCustomer.phone) || !cartCustomer.address.trim())) return null;
           const { data } = useDocStore.getState();
           const no = nextNo(data);
           const order = newOrder({
@@ -333,6 +351,7 @@ export const useOrderStore = create<OrderState>()(
         },
 
         addToTable: (table, line, qty) => {
+          if (!may('billing')) return null;
           const seat = freeSeat(get().orders, table);
           if (seat == null) return null;
           const { data } = useDocStore.getState();
@@ -351,9 +370,12 @@ export const useOrderStore = create<OrderState>()(
           return no;
         },
 
-        addToOrder: (no, line, qty) => saveOrder(no, (o, d) => withItems(o, addServerLine(d, o.items ?? [], line, qty))),
+        addToOrder: (no, line, qty) => {
+          if (may('billing')) saveOrder(no, (o, d) => withItems(o, addServerLine(d, o.items ?? [], line, qty)));
+        },
 
         changeOrderQty: (no, key, delta) => {
+          if (!may('billing')) return;
           // By position: the screen shows the lines in the saved order.
           const at = find(no)?.lines.findIndex((l) => l.key === key) ?? -1;
           if (at < 0) return;
@@ -366,6 +388,7 @@ export const useOrderStore = create<OrderState>()(
         },
 
         cancelOrder: (no) => {
+          if (!may('billing', 'orders')) return;
           const order = find(no);
           if (!order || order.status === 'cancelled') return;
           if (order.lines.length === 0) {
@@ -376,17 +399,23 @@ export const useOrderStore = create<OrderState>()(
         },
 
         billOrder: (no, payment) => {
+          if (!may('billing')) return null;
           const order = find(no);
           if (!order || order.lines.length === 0) return null;
           saveOrder(no, (o) => close(paidAs(o, payment)));
           return find(no) ?? null;
         },
 
-        setPayment: (no, payment) => saveOrder(no, (o) => paidAs(o, payment)),
+        setPayment: (no, payment) => {
+          if (may('billing', 'payments')) saveOrder(no, (o) => paidAs(o, payment));
+        },
 
-        completeOrder: (no, payment) => saveOrder(no, (o) => close(payment ? setPaid(o, payment) : o)),
+        completeOrder: (no, payment) => {
+          if (may('billing', 'orders')) saveOrder(no, (o) => close(payment && may('billing', 'payments') ? setPaid(o, payment) : o));
+        },
 
         resumeOrder: (no) => {
+          if (!may('billing', 'orders')) return 'missing';
           const { orders } = get();
           const order = find(no);
           if (!order) return 'missing';
@@ -402,9 +431,13 @@ export const useOrderStore = create<OrderState>()(
           return 'ok';
         },
 
-        recordPayment: (no, tenders) => saveOrder(no, (o) => addPayment(o, tenders)),
+        recordPayment: (no, tenders) => {
+          if (may('billing', 'payments')) saveOrder(no, (o) => addPayment(o, tenders));
+        },
 
-        changeMethods: (no, methods) => saveOrder(no, (o) => setMethods(o, methods)),
+        changeMethods: (no, methods) => {
+          if (may('billing', 'payments')) saveOrder(no, (o) => setMethods(o, methods));
+        },
       };
     },
     {
@@ -412,6 +445,7 @@ export const useOrderStore = create<OrderState>()(
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => ({
+        cartOwner: s.cartOwner,
         cart: s.cart,
         cartType: s.cartType,
         cartCustomer: s.cartCustomer,

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -154,8 +154,9 @@ export default function MenuScreen() {
     setSearch('');
   };
 
-  const openItem = (item: MenuItem) =>
+  const openItem = useCallback((item: MenuItem) => {
     router.push({ pathname: '/item/[id]', params: { id: item.id, ...targetParams(target) } });
+  }, [target]);
 
   const cartBarSpace = cartCount > 0 ? 84 + insets.bottom : 16 + insets.bottom;
   // Extra room at the end so the last category can scroll up to the top.
@@ -199,7 +200,7 @@ export default function MenuScreen() {
                 inCart={inCartByItem[item.id]}
                 list={list}
                 soldOut={item.soldOut}
-                onPress={() => openItem(item)}
+                onPress={openItem}
               />
             ))}
             {row.length < columns ? <View style={{ flex: 1 }} /> : null}

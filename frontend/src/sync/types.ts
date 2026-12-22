@@ -223,6 +223,9 @@ export interface SyncBase {
 export interface SavedCopy {
   data: PosData;
   profile: Profile;
+  /** The authenticated account that produced the copy. */
+  account?: string;
+  savedAt?: number;
   /** True while changes here have not reached the server. */
   pendingSync: boolean;
   syncBase: SyncBase | null;

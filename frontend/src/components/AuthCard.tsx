@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
+import { Image, KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RESTAURANT } from '../data/menu';
@@ -16,11 +16,7 @@ export function AuthCard({ title, text, children }: { title: string; text?: stri
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
       >
         <View style={styles.brand}>
-          <View style={styles.logo}>
-            <Txt size={28} weight="bold" color="#FFFFFF">
-              AF
-            </Txt>
-          </View>
+          <Image source={require('../../assets/icon.png')} style={styles.logo} resizeMode="cover" accessibilityLabel="Craving Point logo" />
           <View>
             <Txt size={24} weight="bold">
               {RESTAURANT.name}

@@ -1,9 +1,10 @@
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
 import type { RestaurantDetails } from '../data/menu';
 import { lineName, paymentText } from '../print/receiptText';
 import type { Paper } from '../print/printerStore';
+import { hasReceiptLogo, logoUri } from '../print/receiptLogo';
 import { ORDER_TYPE_LABEL, lineTotal, type Order } from '../store/orderStore';
 import { useRestaurant, useSettingsStore } from '../store/settingsStore';
 import { colors, themedStyles } from '../theme';
@@ -48,6 +49,9 @@ export function Receipt({ order, width, details }: { order: Order; width: number
   return (
     <View style={{ width }}>
       <View style={styles.paper} accessibilityLabel={`Bill for order ${order.no}`}>
+        {hasReceiptLogo(shop.name) ? (
+          <Image source={require('../../assets/receipt-logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="Craving Point logo" />
+        ) : null}
         <Txt size={24} weight="bold" align="center" style={styles.brand}>
           {shop.name.toUpperCase()}
         </Txt>
@@ -230,6 +234,7 @@ export function receiptHtml(order: Order, paper: Paper): string {
   body { font-family: -apple-system, Roboto, 'Segoe UI', Arial, sans-serif; color: #1E1E1E; margin: 0; }
   .slip { width: ${paper - 6}mm; margin: 0 auto; }
   .c { text-align: center; }
+  .logo { display: block; width: 32mm; max-width: 90%; height: auto; margin: 0 auto 2mm; }
   .brand { font-size: 20px; font-weight: 700; letter-spacing: 1px; }
   .small { font-size: 11px; color: #555; }
   .title { font-size: 12px; font-weight: 600; letter-spacing: 1px; margin-top: 2px; }
@@ -248,6 +253,7 @@ export function receiptHtml(order: Order, paper: Paper): string {
   .cust { font-size: 14px; font-weight: 600; }
   .addr { font-size: 13px; white-space: pre-wrap; }
 </style></head><body><div class="slip">
+  ${hasReceiptLogo(shop.name) ? `<img class="logo" src="${logoUri}" alt="Craving Point logo" />` : ''}
   <div class="c brand">${esc(shop.name.toUpperCase())}</div>
   <div class="c sub">${esc(shop.subtitle.toUpperCase())}</div>
   ${opt(shop.addressLine)}${opt(shop.phone, 'Ph: ')}${shop.billTitle ? `<div class="c title">${esc(shop.billTitle)}</div>` : ''}${opt(shop.gstNo, 'GST No: ')}
@@ -276,6 +282,12 @@ const styles = themedStyles(() => ({
   },
   zigzag: {
     marginTop: -0.5,
+  },
+  logo: {
+    width: 160,
+    height: 120,
+    alignSelf: 'center',
+    marginBottom: 6,
   },
   brand: {
     letterSpacing: 1.5,

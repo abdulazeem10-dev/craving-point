@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '../../components/AppButton';
 import { CancelOrderDialog, CancelOrderTab } from '../../components/CancelOrder';
 import { Icon } from '../../components/Icon';
-import { OrderLineRow } from '../../components/OrderLineRow';
+import { OrderLineRow, OrderLineSummary } from '../../components/OrderLineRow';
 import { PaySheet, answers } from '../../components/PaySheet';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { SwipeToComplete } from '../../components/SwipeToComplete';
@@ -14,6 +14,7 @@ import { Txt } from '../../components/Txt';
 import { AREA_LABEL, MAX_ORDERS_PER_TABLE } from '../../data/tables';
 import { useLayout } from '../../hooks/useLayout';
 import { useNow } from '../../hooks/useNow';
+import { can, useProfile } from '../../store/access';
 import { countLines, tableOrders, useOrderStore, type Payment } from '../../store/orderStore';
 import { areaOf } from '../../store/settingsStore';
 import { colors, radius, shadow, shadowLifted, themedStyles } from '../../theme';
@@ -25,6 +26,7 @@ export default function DineOrderScreen() {
   const orderNo = Number(no);
   const insets = useSafeAreaInsets();
   const { isTablet, gutter, maxContent } = useLayout();
+  const bills = can(useProfile(), 'billing');
   const orders = useOrderStore((s) => s.orders);
   const changeOrderQty = useOrderStore((s) => s.changeOrderQty);
   const billOrder = useOrderStore((s) => s.billOrder);
@@ -111,7 +113,7 @@ export default function DineOrderScreen() {
           label={`Check out · ${formatRupees(order.total)}`}
           accessibilityLabel={`Check out table ${table}`}
           height={isTablet ? 84 : 76}
-          disabled={empty}
+          disabled={empty || !bills}
           onCommit={checkOut}
         >
           <View>
@@ -124,7 +126,7 @@ export default function DineOrderScreen() {
           </View>
         </SwipeToComplete>
         <Txt size={12} color={colors.faint} style={styles.hint}>
-          {empty ? 'Add dishes to check out.' : 'Drag the cart left to check out and print the bill.'}
+          {!bills ? 'Billing permission is required to change dishes or check out.' : empty ? 'Add dishes to check out.' : 'Drag the cart left to check out and print the bill.'}
         </Txt>
       </View>
 
@@ -139,7 +141,7 @@ export default function DineOrderScreen() {
           <Txt size={14} color={colors.muted} align="center">
             Add dishes, or cancel the order to free this place on the table.
           </Txt>
-          <AppButton label="Add dishes" onPress={addMore} style={styles.emptyBtn} />
+          {bills ? <AppButton label="Add dishes" onPress={addMore} style={styles.emptyBtn} /> : null}
           <AppButton
             label="Cancel order"
             variant="outline"
@@ -158,7 +160,7 @@ export default function DineOrderScreen() {
           ]}
         >
           <View style={styles.card}>
-            {order.lines.map((line, i) => (
+            {order.lines.map((line, i) => bills ? (
               <OrderLineRow
                 key={line.key}
                 line={line}
@@ -167,7 +169,7 @@ export default function DineOrderScreen() {
                 onDec={() => changeOrderQty(order.no, line.key, -1)}
                 onInc={() => changeOrderQty(order.no, line.key, +1)}
               />
-            ))}
+            ) : <OrderLineSummary key={line.key} line={line} first={i === 0} />)}
           </View>
           {/* Hangs from the bottom edge of the dish list. */}
           <CancelOrderTab orderNo={order.no} big={isTablet} onPress={() => setConfirmingCancel(true)} />
@@ -194,13 +196,13 @@ export default function DineOrderScreen() {
       {!empty ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
           <View style={[styles.footerInner, { maxWidth: maxContent, paddingHorizontal: gutter }]}>
-            <AppButton
+            {bills ? <AppButton
               label="Add more"
               variant="outline"
               onPress={addMore}
               height={isTablet ? 58 : 52}
               left={<Icon name="plus" size={20} color={colors.red} strokeWidth={2.4} />}
-            />
+            /> : null}
             {order.charges.map((c) => (
               <View key={c.label} style={styles.totalRow}>
                 <Txt size={13} color={colors.muted}>
@@ -219,7 +221,7 @@ export default function DineOrderScreen() {
                 {formatRupees(order.total)}
               </Txt>
             </View>
-            {canShare ? (
+            {bills && (canShare ? (
               <AppButton
                 label={`Share table · add Order ${onTable.length + 1}`}
                 variant="light"
@@ -232,7 +234,7 @@ export default function DineOrderScreen() {
               <Txt size={13} color={colors.muted} align="center" style={styles.full}>
                 Table {table} is full: {MAX_ORDERS_PER_TABLE} orders share it.
               </Txt>
-            )}
+            ))}
           </View>
         </View>
       ) : null}

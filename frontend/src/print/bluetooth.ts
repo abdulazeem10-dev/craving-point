@@ -4,6 +4,7 @@ import { Linking, PermissionsAndroid, Platform, type Permission } from 'react-na
 import type { RestaurantDetails } from '../data/menu';
 import type { Order } from '../store/orderStore';
 import type { Paper } from './printerStore';
+import { hasReceiptLogo, receiptLogoBytes } from './receiptLogo';
 import { printable, receiptText } from './receiptText';
 
 /* ------------------------------------------------------------------
@@ -83,6 +84,7 @@ export function billBytes(order: Order, shop: RestaurantDetails, paper: Paper): 
   return toBytes([
     RESET,
     CENTER,
+    ...(hasReceiptLogo(shop.name) ? [receiptLogoBytes(), CENTER] : []),
     BIG,
     BOLD,
     `${shop.name}\n`,
@@ -109,6 +111,8 @@ export function printTest(address: string, paper: Paper) {
     address,
     toBytes([
       RESET,
+      CENTER,
+      receiptLogoBytes(),
       CENTER,
       BOLD,
       'CRAVING POINT POS\n',

@@ -12,11 +12,12 @@ import { ActivityIndicator, AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { isPlatformToken } from '../api/client';
+import { accountKey, claimsOf, isPlatformToken } from '../api/client';
 import { LoadingCover, PlanLock } from '../components/Covers';
 import { Toast } from '../components/Toast';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAuthStore } from '../store/authStore';
+import { can, isOwner, pagesFor } from '../store/access';
 import { useOrderStore } from '../store/orderStore';
 import { useThemeStore } from '../store/themeStore';
 import { flushSave, load, useDocStore } from '../sync/docStore';
@@ -65,9 +66,32 @@ export default function RootLayout() {
   const platform = isPlatformToken(token);
   const restaurant = token != null && !platform;
   const loaded = useDocStore((s) => s.loaded);
+  const profile = useDocStore((s) => s.profile);
+  const authBlocked = useDocStore((s) => s.syncBlocked?.kind === 'auth');
+  const cartOwner = useOrderStore((s) => s.cartOwner);
+  const owner = accountKey(token);
+  const pages = pagesFor(profile);
+  const bills = can(profile, 'billing');
+  const serves = bills || can(profile, 'orders');
+  const collects = bills || can(profile, 'payments');
+  const accessible = loaded && !authBlocked;
   // Let the screens render as soon as local state is ready. Font loading can finish in the background;
   // waiting for every font before mounting navigation delays first interaction on slower connections.
-  const ready = hydrated;
+  const ready = hydrated && cartOwner === owner;
+
+  useEffect(() => {
+    if (hydrated) useOrderStore.getState().bindCart(owner);
+  }, [hydrated, owner]);
+
+  useEffect(() => {
+    if (!token) return;
+    const expires = Number(claimsOf(token)?.exp) * 1000;
+    const timer = setTimeout(() => {
+      if (platform) useAuthStore.getState().clear();
+      else useDocStore.setState({ syncBlocked: { kind: 'auth', message: 'Your sign-in ended. Sign in again.' } });
+    }, Math.max(0, (Number.isFinite(expires) ? expires : Date.now()) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [token, platform]);
 
   useDataLifecycle(hydrated && restaurant);
 
@@ -100,56 +124,82 @@ export default function RootLayout() {
             </Stack.Protected>
             <Stack.Protected guard={restaurant}>
               <Stack.Screen name="index" />
-              <Stack.Screen name="menu" />
-              <Stack.Screen
-                name="item/[id]"
-                options={{
-                  presentation: 'transparentModal',
-                  // The sheet animates itself (scrim + slide), in and out.
-                  animation: 'none',
-                  contentStyle: { backgroundColor: 'transparent' },
-                }}
-              />
-              {/* Cart is opened after every dish added, so keep it a quick fade. */}
-              <Stack.Screen name="cart" options={{ animation: 'fade', animationDuration: 200 }} />
-              {/* Delivery: name, phone and address. */}
-              <Stack.Screen name="customer" />
-              <Stack.Screen
-                name="bill/[no]"
-                options={{
-                  gestureEnabled: false,
-                  animation: reduceMotion ? 'fade' : 'fade_from_bottom',
-                  animationDuration: 250,
-                }}
-              />
-              {/* Dine In / Take Away tabs. Switching tabs happens inside the screen, without a transition. */}
-              <Stack.Screen name="orders" />
-              <Stack.Screen name="table/[no]" />
-              {/* One screen per order number, so returning to an order finds it instead of stacking a copy. */}
-              <Stack.Screen name="dine/[no]" dangerouslySingular={(_name, params) => String(params.no ?? '')} />
-              <Stack.Screen name="closed" />
-              <Stack.Screen name="waiting" />
-              <Stack.Screen name="unpaid" />
+              <Stack.Protected guard={accessible && bills}>
+                <Stack.Screen name="menu" />
+                <Stack.Screen
+                  name="item/[id]"
+                  options={{
+                    presentation: 'transparentModal',
+                    // The sheet animates itself (scrim + slide), in and out.
+                    animation: 'none',
+                    contentStyle: { backgroundColor: 'transparent' },
+                  }}
+                />
+                {/* Cart is opened after every dish added, so keep it a quick fade. */}
+                <Stack.Screen name="cart" options={{ animation: 'fade', animationDuration: 200 }} />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible && serves}>
+                {/* Delivery: name, phone and address. */}
+                <Stack.Screen name="customer" />
+                <Stack.Screen name="orders" />
+                <Stack.Screen name="table/[no]" />
+                <Stack.Screen name="dine/[no]" dangerouslySingular={(_name, params) => String(params.no ?? '')} />
+                <Stack.Screen name="waiting" />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible && (serves || collects || pages.reports)}>
+                <Stack.Screen
+                  name="bill/[no]"
+                  options={{
+                    gestureEnabled: false,
+                    animation: reduceMotion ? 'fade' : 'fade_from_bottom',
+                    animationDuration: 250,
+                  }}
+                />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible && (serves || collects)}>
+                <Stack.Screen name="closed" />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible && collects}>
+                <Stack.Screen name="unpaid" />
+              </Stack.Protected>
               {/* Opened from the Home menu button. */}
-              <Stack.Screen name="manage/reports" />
-              <Stack.Screen name="manage/cashflow" />
-              <Stack.Screen name="manage/menu" />
-              <Stack.Screen name="manage/dish" />
-              <Stack.Screen name="manage/customers" />
-              <Stack.Screen name="manage/payments" />
-              <Stack.Screen name="manage/staff" />
-              <Stack.Screen name="manage/settings" />
-              <Stack.Screen name="manage/printer" />
-              <Stack.Screen name="manage/backup" />
-              <Stack.Screen
-                name="order/[no]"
-                options={{
-                  presentation: 'transparentModal',
-                  // The card animates itself (scale + fade), in and out.
-                  animation: 'none',
-                  contentStyle: { backgroundColor: 'transparent' },
-                }}
-              />
+              <Stack.Protected guard={accessible && pages.reports}>
+                <Stack.Screen name="manage/reports" />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible && pages.cashflow}>
+                <Stack.Screen name="manage/cashflow" />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible && pages.menu}>
+                <Stack.Screen name="manage/menu" />
+                <Stack.Screen name="manage/dish" />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible && pages.customers}>
+                <Stack.Screen name="manage/customers" />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible && pages.payments}>
+                <Stack.Screen name="manage/payments" />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible && pages.staff}>
+                <Stack.Screen name="manage/staff" />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible && isOwner(profile)}>
+                <Stack.Screen name="manage/settings" />
+                <Stack.Screen name="manage/backup" />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible}>
+                <Stack.Screen name="manage/printer" />
+              </Stack.Protected>
+              <Stack.Protected guard={accessible && (serves || collects || pages.reports)}>
+                <Stack.Screen
+                  name="order/[no]"
+                  options={{
+                    presentation: 'transparentModal',
+                    // The card animates itself (scale + fade), in and out.
+                    animation: 'none',
+                    contentStyle: { backgroundColor: 'transparent' },
+                  }}
+                />
+              </Stack.Protected>
             </Stack.Protected>
           </Stack>
         ) : null}
@@ -158,7 +208,7 @@ export default function RootLayout() {
             <ActivityIndicator color={colors.red} size="large" />
           </View>
         ) : null}
-        {ready && restaurant && !loaded ? <LoadingCover /> : null}
+        {ready && restaurant && (!loaded || authBlocked) ? <LoadingCover /> : null}
         <PlanLock />
         <Toast />
       </SafeAreaProvider>

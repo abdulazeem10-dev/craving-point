@@ -28,19 +28,21 @@ interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   token?: string | null;
+  timeoutMs?: number;
 }
 
 const OFFLINE = 'Could not reach the server. Check the internet connection and try again.';
-/** The free server can need about a minute to wake up. */
+/** Allow background transfers time to finish on a slow connection. */
 const TIMEOUT_MS = 90_000;
+export const INTERACTIVE_TIMEOUT_MS = 20_000;
 
-export async function api<T = unknown>(path: string, { method = 'GET', body, token }: Options = {}): Promise<T> {
+export async function api<T = unknown>(path: string, { method = 'GET', body, token, timeoutMs = TIMEOUT_MS }: Options = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => abort.abort(), timeoutMs);
   let res: Response;
   let data: Record<string, unknown>;
   try {
@@ -50,16 +52,23 @@ export async function api<T = unknown>(path: string, { method = 'GET', body, tok
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: abort.signal,
     });
-    data = await res.json().catch(() => ({}));
-  } catch {
-    throw new ApiError(OFFLINE, 0);
+    data = await res.json().catch((error) => {
+      if (abort.signal.aborted) throw error;
+      if (res.ok) throw new ApiError('The server returned an invalid response. Please try again.', 502);
+      return {};
+    });
+    if (abort.signal.aborted) throw new Error('Request timed out');
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(abort.signal.aborted ? 'The server is taking too long to respond. Please try again.' : OFFLINE, 0);
   } finally {
     clearTimeout(timer);
   }
 
   const lock = useLockStore.getState();
   if (!res.ok) {
-    if (res.status === 402 && data.code === 'TRIAL_ENDED') {
+    const errorData = data && typeof data === 'object' ? data : {};
+    if (res.status === 402 && errorData.code === 'TRIAL_ENDED') {
       lock.show({
         message: String(data.error || 'Your plan has ended.'),
         plan: String(data.plan || 'trial'),
@@ -67,7 +76,7 @@ export async function api<T = unknown>(path: string, { method = 'GET', body, tok
         canActivate: Boolean(data.canActivate),
       });
     }
-    throw new ApiError(String(data.error || `The server answered with an error (${res.status}).`), res.status);
+    throw new ApiError(String(errorData.error || `The server answered with an error (${res.status}).`), res.status);
   }
   // The restaurant's data loads again: the plan is active.
   if (lock.info && (path === '/profile' || path.startsWith('/state'))) lock.clear();
@@ -75,19 +84,27 @@ export async function api<T = unknown>(path: string, { method = 'GET', body, tok
 }
 
 let lastWake = 0;
-/** The free server sleeps when nobody uses it. Called when the sign-in page opens, so it wakes while the user types. */
+/** Establish a connection while the user enters their sign-in details. */
 export function wakeServer() {
   if (Date.now() - lastWake < 60_000) return;
   lastWake = Date.now();
-  fetch(`${API_URL}/health`).catch(() => {});
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 10_000);
+  void fetch(`${API_URL}/health`, { signal: abort.signal }).catch(() => {}).finally(() => clearTimeout(timer));
 }
 
 interface Claims {
   restaurantId?: string | number;
   role?: string;
+  sub?: string;
+  staffId?: string;
+  exp?: number;
+  ver?: number;
+  accountVer?: number;
+  permissions?: string[];
 }
 
-function claimsOf(token: string | null): Claims | null {
+export function claimsOf(token: string | null): Claims | null {
   try {
     const part = (token ?? '').split('.')[1];
     const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
@@ -96,6 +113,29 @@ function claimsOf(token: string | null): Claims | null {
   } catch {
     return null;
   }
+}
+
+export function validSession(token: string | null): boolean {
+  const claims = claimsOf(token);
+  if (!claims || !Number.isFinite(claims.exp) || Number(claims.exp) * 1000 <= Date.now()) return false;
+  return claims.role === 'platform_admin' || (restaurantIdOf(token) != null && (
+    claims.role === 'restaurant_admin' || (claims.role === 'restaurant_staff' && Boolean(claims.staffId))
+  ));
+}
+
+/** A stable account key, with staff permissions/version included in the offline cache identity. */
+export function accountKey(token: string | null): string | null {
+  const claims = claimsOf(token);
+  const restaurantId = restaurantIdOf(token);
+  if (!claims || !restaurantId) return null;
+  const permissions = ['billing', 'orders', 'payments', 'menu', 'inventory', 'purchases', 'expenses', 'reports', 'customerDetails', 'staff', 'kitchen'];
+  const permissionMask = permissions.reduce((mask, permission, index) =>
+    Array.isArray(claims.permissions) && claims.permissions.includes(permission) ? mask | (1 << index) : mask, 0);
+  const identity = claims.role === 'restaurant_admin' ? [restaurantId, 'owner']
+    : claims.role === 'restaurant_staff' && claims.staffId ? [restaurantId, 'staff', claims.staffId, claims.ver ?? 0, claims.accountVer ?? 0, permissionMask] : null;
+  if (!identity) return null;
+  const bytes = encodeURIComponent(JSON.stringify(identity)).replace(/%([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  return 'account-' + globalThis.btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 /** Read from the sign-in itself, so it works offline. Keeps each restaurant's saved data apart. */

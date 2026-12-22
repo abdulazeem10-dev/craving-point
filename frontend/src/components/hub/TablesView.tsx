@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AREAS, AREA_LABEL, type Area, type TableDef } from '../../data/tables';
 import { useLayout } from '../../hooks/useLayout';
 import { useNow } from '../../hooks/useNow';
+import { can, useProfile } from '../../store/access';
 import { busyTables, tableOrders, useOrderStore } from '../../store/orderStore';
 import { useTables } from '../../store/settingsStore';
 import { colors, shadowLifted, themedStyles } from '../../theme';
@@ -19,6 +20,7 @@ export function TablesView() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { isTablet, gutter, maxContent } = useLayout();
+  const bills = can(useProfile(), 'billing');
   const orders = useOrderStore((s) => s.orders);
   const savedArea = useOrderStore((s) => s.tableArea);
   const allTables = useTables();
@@ -43,7 +45,7 @@ export function TablesView() {
 
   const open = (t: TableDef) => {
     const list = tableOrders(orders, t.no);
-    if (list.length === 0) router.push({ pathname: '/menu', params: { table: String(t.no) } });
+    if (list.length === 0 && bills) router.push({ pathname: '/menu', params: { table: String(t.no) } });
     else if (list.length === 1) router.push({ pathname: '/dine/[no]', params: { no: String(list[0].no) } });
     else router.push({ pathname: '/table/[no]', params: { no: String(t.no) } });
   };

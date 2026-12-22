@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { isOwner, useProfile } from '../store/access';
-import { discardLocalChanges, signOut, useDocStore } from '../sync/docStore';
+import { discardLocalChanges, saveNow, signOut, useDocStore } from '../sync/docStore';
 import { colors, radius, themedStyles } from '../theme';
 import { plural } from '../utils/format';
 import { AppButton } from './AppButton';
@@ -14,6 +14,8 @@ import { Txt } from './Txt';
 export function HomeNotices() {
   const profile = useProfile();
   const blocked = useDocStore((s) => s.syncBlocked);
+  const storageError = useDocStore((s) => s.storageError);
+  const pending = useDocStore((s) => s.pendingSync);
   const [discarding, setDiscarding] = useState(false);
   const plan = profile.subscription;
   const backup = profile.backupHealth;
@@ -22,6 +24,11 @@ export function HomeNotices() {
 
   return (
     <>
+      {storageError && pending ? (
+        <NoticeBox text={storageError} tone="bad">
+          <AppButton label="Try saving again" height={44} fontSize={14} onPress={() => void saveNow()} />
+        </NoticeBox>
+      ) : null}
       {blocked ? (
         <NoticeBox text={blocked.message} tone="bad">
           <AppButton

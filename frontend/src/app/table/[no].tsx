@@ -9,6 +9,7 @@ import { Txt } from '../../components/Txt';
 import { AREA_LABEL, MAX_ORDERS_PER_TABLE } from '../../data/tables';
 import { useLayout } from '../../hooks/useLayout';
 import { useNow } from '../../hooks/useNow';
+import { can, useProfile } from '../../store/access';
 import { countLines, tableOrders, useOrderStore, type Order } from '../../store/orderStore';
 import { areaOf } from '../../store/settingsStore';
 import { colors, radius, shadow, shadowLifted, themedStyles } from '../../theme';
@@ -20,6 +21,7 @@ export default function TableOrdersScreen() {
   const table = Number(no);
   const insets = useSafeAreaInsets();
   const { isTablet, gutter, maxContent } = useLayout();
+  const bills = can(useProfile(), 'billing');
   const orders = useOrderStore((s) => s.orders);
   const now = useNow();
 
@@ -43,7 +45,7 @@ export default function TableOrdersScreen() {
           <Txt size={18} weight="semibold">
             Table {table} is free
           </Txt>
-          <AppButton label="Start an order" onPress={startOrder} style={{ minWidth: 220, marginTop: 8 }} />
+          {bills ? <AppButton label="Start an order" onPress={startOrder} style={{ minWidth: 220, marginTop: 8 }} /> : null}
         </View>
       ) : (
         <ScrollView
@@ -58,7 +60,7 @@ export default function TableOrdersScreen() {
         </ScrollView>
       )}
 
-      {list.length > 0 ? (
+      {list.length > 0 && bills ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12, paddingHorizontal: gutter }]}>
           {canShare ? (
             <AppButton

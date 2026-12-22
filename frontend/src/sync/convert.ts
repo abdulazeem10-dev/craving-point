@@ -23,6 +23,7 @@ import type { CartLine, Customer, NewLine, Order, OrderStatus, OrderType } from 
 import type {
   Charge,
   PosData,
+  Profile,
   ServerBillSettings,
   ServerCashMove,
   ServerDish,
@@ -625,15 +626,18 @@ const gstOf = (v: unknown) => {
 
 const orStart = (v: unknown, start: string) => (v == null ? start : text(v).trim());
 
-export const toRestaurant = memo((b: ServerBillSettings): RestaurantDetails => ({
-  name: orStart(b.shopName, RESTAURANT.name) || RESTAURANT.name,
-  subtitle: orStart(b.shopSub, RESTAURANT.subtitle),
-  addressLine: orStart(b.addressLine, RESTAURANT.addressLine),
-  phone: orStart(b.phone, RESTAURANT.phone),
-  gstNo: gstOf(b.billSubtitle),
-  thankYou: orStart(b.footer, RESTAURANT.thankYou),
-  billTitle: orStart(b.billTitle, RESTAURANT.billTitle),
-}));
+export const toRestaurant = (b: ServerBillSettings, profile: Profile): RestaurantDetails => {
+  const name = text(profile.name).trim() || 'Restaurant';
+  return {
+    name: orStart(b.shopName, name) || name,
+    subtitle: orStart(b.shopSub, name === RESTAURANT.name ? RESTAURANT.subtitle : ''),
+    addressLine: orStart(b.addressLine, text(profile.address)),
+    phone: orStart(b.phone, text(profile.phone)),
+    gstNo: gstOf(b.billSubtitle ?? profile.gstin),
+    thankYou: orStart(b.footer, RESTAURANT.thankYou),
+    billTitle: orStart(b.billTitle, RESTAURANT.billTitle),
+  };
+};
 
 export const fromRestaurant = (r: RestaurantDetails, old?: ServerBillSettings): ServerBillSettings => ({
   ...old,

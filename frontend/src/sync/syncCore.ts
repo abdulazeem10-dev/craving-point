@@ -37,6 +37,20 @@ function hashOf(item: Item): string {
   return hash;
 }
 
+/** Keep references to identical rows so a background sync does not redraw every dish or order. */
+export function reuseUnchangedItems<T extends Item>(previous: T[], incoming: T[]): T[] {
+  let unchanged = previous.length === incoming.length;
+  const items = incoming.map((row, i) => {
+    const old = previous[i];
+    if (old === row || (isObject(old) && isObject(row) && old.id === row.id && old._mt === row._mt && hashOf(old) === hashOf(row))) {
+      return old;
+    }
+    unchanged = false;
+    return row;
+  });
+  return unchanged ? previous : items;
+}
+
 function listKeys(data: PosData, base: SyncBase | null): string[] {
   const keys = new Set(Object.keys(base?.items ?? {}));
   for (const k of Object.keys(data)) if (!SKIP.has(k) && isIdArray(data[k])) keys.add(k);
