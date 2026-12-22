@@ -33,11 +33,11 @@ interface Result {
 function SettingsScreen() {
   return (
     <ManageScreen title="Settings" subtitle="Bill, tables and password">
+      <ManagementPinPanel />
       <BillDetails />
       <Tables />
       <AcChargePanel />
       <PasswordPanel />
-      <ManagementPinPanel />
       <IdlePanel />
     </ManageScreen>
   );
@@ -287,7 +287,9 @@ function ManagementPinPanel() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  if (!profile.appLock?.enabled) return null;
+  if (!profile.appLock?.enabled) return <Panel title="Management PIN" note="App lock is disabled for this restaurant. A platform admin can enable it under Organizations → Edit restaurant → App lock.">
+    <Notice text="Once enabled, use the temporary PIN from the platform admin to create your own PIN." />
+  </Panel>;
   const save = async () => {
     if (busy) return;
     if (![4, 6].includes(pin.length) || ![4, 6].includes(next.length) || next !== confirm || pin === next) {

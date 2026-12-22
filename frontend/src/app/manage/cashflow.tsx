@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useMemo, useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 
@@ -218,4 +219,4 @@ const styles = themedStyles(() => ({
   },
 }));
 
-export default CashFlowScreen;
+export default withManagementLock(CashFlowScreen);

@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Keyboard, Linking, Platform } from 'react-native';
@@ -391,4 +392,4 @@ function RestorePanel() {
   );
 }
 
-export default BackupScreen;
+export default withManagementLock(BackupScreen);

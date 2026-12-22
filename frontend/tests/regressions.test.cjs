@@ -45,7 +45,7 @@ const { toRestaurant } = require('../src/sync/convert');
 const { createBackup } = require('../src/utils/backup');
 const { receiptLogoRaster, receiptWatermarkPath, watermarkOpacity } = require('../src/print/receiptLogo');
 const { buildReport } = require('../src/utils/report');
-const { useIdleStore, checkIdle, recordActivity, resumeActivity } = require('../src/store/idleStore');
+const { useIdleStore, checkIdle, recordActivity, resumeActivity, lockSystem } = require('../src/store/idleStore');
 const { foodImageUri } = require('../src/utils/foodImage');
 const { pickedImageSource } = require('../src/utils/photoSource');
 Module._load = loadModule;
@@ -234,4 +234,20 @@ test('idle lock cannot be bypassed by the first touch after a suspended timer', 
     checkIdle();
     assert.equal(useIdleStore.getState().locked, true);
   } finally { Date.now = now; resumeActivity(); }
+});
+
+test('manual lock persists the order owner and survives activity until sign-in', () => {
+  useAuthStore.getState().signIn(owner, false, 'owner');
+  try {
+    resumeActivity();
+    lockSystem();
+    const saved = JSON.parse(storage.get('craving-point/idle-lock')).state;
+    assert.equal(saved.locked, true);
+    assert.equal(saved.lockOwner, accountKey(owner));
+    recordActivity();
+    checkIdle();
+    assert.equal(useIdleStore.getState().locked, true);
+    resumeActivity();
+    assert.equal(useIdleStore.getState().lockOwner, null);
+  } finally { resumeActivity(); useAuthStore.getState().clear(); }
 });

@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -260,4 +261,4 @@ const styles = themedStyles(() => ({
   },
 }));
 
-export default ReportsScreen;
+export default withManagementLock(ReportsScreen);

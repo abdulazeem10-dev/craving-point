@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
@@ -314,4 +315,4 @@ const styles = themedStyles(() => ({
   },
 }));
 
-export default StaffScreen;
+export default withManagementLock(StaffScreen);

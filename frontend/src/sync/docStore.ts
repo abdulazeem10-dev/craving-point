@@ -7,7 +7,7 @@ import { showToast } from '../store/toastStore';
 import { isLegacySeedDish, planWebsiteMenu } from './convert';
 import { deleteLocal, readLocal, writeLocal } from './localDb';
 import { prepare, reuseUnchangedItems, snapshot, uploadPhotos, withPhotoLinks } from './syncCore';
-import type { PosData, Profile, ServerDish, SyncBase } from './types';
+import type { AppLockStatus, PosData, Profile, ServerDish, SyncBase } from './types';
 
 /* ------------------------------------------------------------------
  * The restaurant's data, on this device and on the server.
@@ -387,10 +387,13 @@ function startPolling() {
     const started = session;
     polling = true;
     try {
-      const [{ rev }, profile] = await Promise.all([
-        api<{ rev: number }>('/state/rev', { token }),
+      const [{ rev, appLock }, profile] = await Promise.all([
+        api<{ rev: number; appLock?: AppLockStatus }>('/state/rev', { token }),
         isOwnerProfile() ? Promise.resolve(s.profile) : loadProfile(token),
       ]);
+      if (session === started && appLock && !get().pendingSync) {
+        set(current => ({ profile: { ...current.profile, appLock } }));
+      }
       if (session === started && !loading && syncBase && !get().pendingSync &&
           (Number(rev) !== syncBase.rev || accessOf(profile) !== accessOf(s.profile))) {
         if (accessOf(profile) !== accessOf(s.profile)) {

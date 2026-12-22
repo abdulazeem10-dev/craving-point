@@ -1,7 +1,8 @@
 import { useLockStore } from '../store/lockStore';
 
 /** Craving Point's live Render API. */
-export const API_URL = 'https://craving-point-backend.onrender.com';
+export const API_URL = (typeof __DEV__ !== 'undefined' && __DEV__ && process.env.EXPO_PUBLIC_TEST_API_URL)
+  || 'https://craving-point-backend.onrender.com';
 
 /** `status` tells a refusal (4xx) from being offline (0) or a server that is down (5xx). */
 export class ApiError extends Error {

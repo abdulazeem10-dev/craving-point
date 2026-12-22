@@ -13,6 +13,7 @@ import { Txt } from '../components/Txt';
 import { useLayout } from '../hooks/useLayout';
 import { useNow } from '../hooks/useNow';
 import { can, pagesFor, useProfile } from '../store/access';
+import { lockSystem } from '../store/idleStore';
 import {
   ORDER_TYPE_LABEL,
   dueOf,
@@ -165,6 +166,8 @@ export default function HomeScreen() {
 
         <View style={[styles.column, { maxWidth: columnWidth }]}>
           <HomeNotices />
+          {profile.appLock?.enabled ? <AppButton label="Lock system" variant="outline" left={<Icon name="lock" size={20} color={colors.red} />}
+            onPress={lockSystem} style={styles.fullWidth} /> : null}
           {serves ? null : (
             <Txt size={14} color={colors.muted} align="center">
               Your sign-in cannot take orders. The pages you can open are in the menu, top right.

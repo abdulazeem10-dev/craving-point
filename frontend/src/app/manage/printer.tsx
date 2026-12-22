@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Platform, Pressable, View } from 'react-native';
 
@@ -217,4 +218,4 @@ const styles = themedStyles(() => ({
   },
 }));
 
-export default PrinterScreen;
+export default withManagementLock(PrinterScreen);

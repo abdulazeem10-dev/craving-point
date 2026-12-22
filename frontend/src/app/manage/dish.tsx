@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, Keyboard, View } from 'react-native';
@@ -367,4 +368,4 @@ const styles = themedStyles(() => ({
   },
 }));
 
-export default DishScreen;
+export default withManagementLock(DishScreen);

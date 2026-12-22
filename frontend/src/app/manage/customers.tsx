@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
@@ -117,4 +118,4 @@ const styles = themedStyles(() => ({
   },
 }));
 
-export default CustomersScreen;
+export default withManagementLock(CustomersScreen);
