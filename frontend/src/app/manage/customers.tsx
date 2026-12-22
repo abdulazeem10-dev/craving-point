@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
@@ -12,7 +13,7 @@ import { formatPhone, telUrl } from '../../utils/phone';
 import { buildCustomers, type CustomerSummary } from '../../utils/report';
 
 /** Everyone who has ordered a delivery, with what they ordered and owe. Built from the orders, nothing to fill in. */
-export default function CustomersScreen() {
+function CustomersScreen() {
   const orders = useOrderStore((s) => s.orders);
   const customers = useMemo(() => buildCustomers(orders), [orders]);
   const [search, setSearch] = useState('');
@@ -116,3 +117,5 @@ const styles = themedStyles(() => ({
     justifyContent: 'center',
   },
 }));
+
+export default withManagementLock(CustomersScreen);

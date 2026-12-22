@@ -1,3 +1,4 @@
+import { withManagementLock } from '../components/ManagementLock';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
@@ -9,7 +10,7 @@ import { colors } from '../theme';
 import { formatRupees, plural } from '../utils/format';
 
 /** Every parcel the customer does not have yet, takeaway and delivery together, longest waiting first. */
-export default function WaitingScreen() {
+function WaitingScreen() {
   const orders = useOrderStore((s) => s.orders);
   const list = useMemo(() => waitingOrders(orders), [orders]);
   const unpaid = list.filter((o) => !o.paid);
@@ -35,3 +36,5 @@ export default function WaitingScreen() {
     </ManageScreen>
   );
 }
+
+export default withManagementLock(WaitingScreen);

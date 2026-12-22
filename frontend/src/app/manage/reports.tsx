@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -23,7 +24,7 @@ const TOP_DISHES = 10;
 const BILLS_PER_PAGE = 30;
 
 /** Sales for any days: totals, order types, best sellers, day by day and every bill. Exports to a spreadsheet. */
-export default function ReportsScreen() {
+function ReportsScreen() {
   const restaurant = useRestaurant();
   const period = usePeriod();
   const { from, to } = period.range;
@@ -259,3 +260,5 @@ const styles = themedStyles(() => ({
     borderTopColor: colors.line,
   },
 }));
+
+export default withManagementLock(ReportsScreen);

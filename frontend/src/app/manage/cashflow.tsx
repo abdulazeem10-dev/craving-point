@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useMemo, useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 
@@ -23,7 +24,7 @@ const NOTE_HINT: Record<CashKind, string> = {
 };
 
 /** Money received from orders, plus money added, taken out or spent, for any days. */
-export default function CashFlowScreen() {
+function CashFlowScreen() {
   const entries = useCashStore((s) => s.entries);
   const removeEntry = useCashStore((s) => s.removeEntry);
   const period = usePeriod();
@@ -217,3 +218,5 @@ const styles = themedStyles(() => ({
     justifyContent: 'center',
   },
 }));
+
+export default withManagementLock(CashFlowScreen);

@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -21,7 +22,7 @@ import { colors, themedStyles } from '../../theme';
 import { formatRupees, formatTime, plural } from '../../utils/format';
 
 /** Screen 14: what is in an order. Closed or cancelled orders get Resume; any order can be cancelled. */
-export default function OrderDetailsScreen() {
+function OrderDetailsScreen() {
   const { no } = useLocalSearchParams<{ no: string }>();
   const profile = useProfile();
   const serves = can(profile, 'billing') || can(profile, 'orders');
@@ -312,3 +313,10 @@ const styles = themedStyles(() => ({
     flex: 1,
   },
 }));
+
+const ProtectedOrderDetails = withManagementLock(OrderDetailsScreen);
+export default function OrderRoute() {
+  const { no } = useLocalSearchParams<{ no: string }>();
+  const status = useOrderStore(s => s.orders.find(o => o.no === Number(no))?.status);
+  return status && status !== 'active' ? <ProtectedOrderDetails /> : <OrderDetailsScreen />;
+}

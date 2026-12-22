@@ -129,6 +129,8 @@ function RestaurantForm({ id, restaurant }: { id?: string; restaurant?: Restaura
         <TextField label="Username" value={form.username} onChangeText={set('username')} autoCapitalize="none" autoCorrect={false} maxLength={32} />
       </Card>
 
+      {restaurant ? <AppLockPanel restaurant={restaurant} /> : null}
+
       <Card title="Features" note="Features switched off here are locked for the restaurant owner. Billing, orders, and reports are always on.">
         <View>
           {FEATURES.filter((f) => !f.always).map((f) => (
@@ -164,3 +166,34 @@ const styles = themedStyles(() => ({
     gap: 8,
   },
 }));
+
+function AppLockPanel({ restaurant }: { restaurant: Restaurant }) {
+  const [enabled, setEnabled] = useState(restaurant.appLock?.enabled === true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [secret, setSecret] = useState<Secret | null>(null);
+  const change = async (on: boolean, reset = false) => {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      const result = await platformApi<{ appLock: { enabled: boolean }; temporaryPin?: string }>(
+        restaurantPath(restaurant) + '/app-lock', { method: 'PATCH', body: { enabled: on, reset } });
+      setEnabled(result.appLock.enabled);
+      if (result.temporaryPin) setSecret({
+        title: 'Temporary management PIN', lines: [restaurant.name], label: 'Temporary PIN',
+        value: result.temporaryPin,
+        note: 'Share this PIN securely with the restaurant admin. They must choose their own PIN on first use.',
+        message: `Temporary management PIN for ${restaurant.name}: ${result.temporaryPin}`,
+      });
+      else showToast(on ? 'App lock enabled' : 'App lock disabled');
+      await usePlatform.getState().loadRestaurants().catch(() => {});
+    } catch (e) { setError(messageOf(e)); }
+    finally { setBusy(false); }
+  };
+  return <Card title="App lock" note="Billing stays open. Management screens require a PIN on every visit.">
+    <Button label={enabled ? 'Disable app lock' : 'Enable app lock'} kind="primary" disabled={busy} onPress={() => void change(!enabled)} />
+    {enabled ? <Button label="Reset temporary PIN" disabled={busy} onPress={() => void change(true, true)} /> : null}
+    {error ? <Notice bad text={error} /> : null}
+    {secret ? <SecretCard secret={secret} onClose={() => setSecret(null)} /> : null}
+  </Card>;
+}

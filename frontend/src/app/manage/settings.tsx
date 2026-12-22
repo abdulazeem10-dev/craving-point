@@ -1,7 +1,10 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useState } from 'react';
 import { Keyboard, useWindowDimensions, View } from 'react-native';
 
-import { restaurantIdOf } from '../../api/client';
+import { api, messageOf, restaurantIdOf } from '../../api/client';
+import { pinDigits, updateLockStatus, type UnlockResult } from '../../components/ManagementLock';
+import { useProfile } from '../../store/access';
 import { askToken, openSession } from '../../api/session';
 import { AppButton } from '../../components/AppButton';
 import { ManageScreen, Notice, Panel } from '../../components/manage/ManageScreen';
@@ -26,13 +29,14 @@ interface Result {
 }
 
 /** Bill details, number of tables, the AC charge and the owner's password. */
-export default function SettingsScreen() {
+function SettingsScreen() {
   return (
     <ManageScreen title="Settings" subtitle="Bill, tables and password">
       <BillDetails />
       <Tables />
       <AcChargePanel />
       <PasswordPanel />
+      <ManagementPinPanel />
     </ManageScreen>
   );
 }
@@ -270,3 +274,40 @@ const styles = themedStyles(() => ({
     gap: 12,
   },
 }));
+
+export default withManagementLock(SettingsScreen);
+
+function ManagementPinPanel() {
+  const profile = useProfile();
+  const [open, setOpen] = useState(false);
+  const [pin, setPin] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!profile.appLock?.enabled) return null;
+  const save = async () => {
+    if (busy) return;
+    if (pin.length !== 6 || next.length !== 6 || next !== confirm || pin === next) {
+      setError('Enter your current PIN and a different, matching six-digit new PIN.'); return;
+    }
+    setBusy(true); setError('');
+    try {
+      const result = await api<UnlockResult>('/app-lock/unlock', { method: 'POST', token: currentToken(), body: { pin, newPin: next } });
+      updateLockStatus(result.appLock);
+      setOpen(false); setPin(''); setNext(''); setConfirm('');
+      showToast('Management PIN changed. Enter the new PIN to continue.');
+    } catch (e) { setError(messageOf(e)); }
+    finally { setBusy(false); }
+  };
+  return <Panel title="Management PIN" note="Change the PIN used to open protected screens.">
+    {open ? <>
+      <TextField label="Current PIN" value={pin} onChangeText={v => setPin(pinDigits(v))} keyboardType="number-pad" secureTextEntry maxLength={6} />
+      <TextField label="New PIN" value={next} onChangeText={v => setNext(pinDigits(v))} keyboardType="number-pad" secureTextEntry maxLength={6} />
+      <TextField label="Confirm new PIN" value={confirm} onChangeText={v => setConfirm(pinDigits(v))} keyboardType="number-pad" secureTextEntry maxLength={6} />
+      {error ? <Notice bad text={error} /> : null}
+      <AppButton label={busy ? 'Saving…' : 'Save PIN'} disabled={busy} onPress={() => void save()} />
+      <AppButton label="Cancel" variant="outline" onPress={() => { setOpen(false); setPin(''); setNext(''); setConfirm(''); setError(''); }} />
+    </> : <AppButton label="Change management PIN" variant="outline" onPress={() => setOpen(true)} />}
+  </Panel>;
+}

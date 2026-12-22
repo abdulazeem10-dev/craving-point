@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, Keyboard, View } from 'react-native';
@@ -72,7 +73,7 @@ function priceError(f: PriceForm): string | null {
 }
 
 /** Adds a dish, or with `?id=` changes one. Orders already placed keep the price they were made with. */
-export default function DishScreen() {
+function DishScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const item = useMenuItem(id ?? '');
   // The dish as it was when the page opened, so it stays on screen while a delete closes the page.
@@ -366,3 +367,5 @@ const styles = themedStyles(() => ({
     gap: 12,
   },
 }));
+
+export default withManagementLock(DishScreen);

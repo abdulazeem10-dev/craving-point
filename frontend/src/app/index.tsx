@@ -232,9 +232,9 @@ export default function HomeScreen() {
               <SmallCard
                 icon="wallet"
                 label="Not paid"
-                value={formatRupees(due)}
-                active={due > 0}
-                hint="to collect"
+                value={profile.appLock?.enabled ? 'PIN' : formatRupees(due)}
+                active={!profile.appLock?.enabled && due > 0}
+                hint={profile.appLock?.enabled ? 'Unlock to view' : 'to collect'}
                 onPress={() => router.push('/unpaid')}
               />
             ) : null}

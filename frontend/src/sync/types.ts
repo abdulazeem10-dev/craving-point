@@ -199,7 +199,10 @@ export interface PosData extends Extra {
   _rev?: number;
 }
 
+export interface AppLockStatus { enabled: boolean; temporary: boolean; version: number; }
+
 export interface Profile extends Extra {
+  appLock?: AppLockStatus;
   name?: string;
   role?: 'restaurant_admin' | 'restaurant_staff' | 'platform_admin';
   permissions?: string[];

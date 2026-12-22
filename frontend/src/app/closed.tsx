@@ -1,3 +1,4 @@
+import { withManagementLock } from '../components/ManagementLock';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { FlatList, View } from 'react-native';
@@ -15,7 +16,7 @@ import { formatDayHeading, formatRupees, formatTime, isSameDay, plural } from '.
 import { formatPhone } from '../utils/phone';
 
 /** Today's closed orders, newest first. Tap one to see it or resume it. */
-export default function ClosedOrdersScreen() {
+function ClosedOrdersScreen() {
   const insets = useSafeAreaInsets();
   const { gutter, maxContent, isTablet } = useLayout();
   const orders = useOrderStore((s) => s.orders);
@@ -188,3 +189,5 @@ const styles = themedStyles(() => ({
     paddingVertical: 48,
   },
 }));
+
+export default withManagementLock(ClosedOrdersScreen);

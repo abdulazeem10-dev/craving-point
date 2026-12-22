@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, View } from 'react-native';
@@ -37,7 +38,7 @@ const matches = (o: Order, f: Filter) =>
   (f === 'cancelled' ? o.status === 'cancelled' : o.status !== 'cancelled' && (f === 'paid' ? o.paid : canPay(o)));
 
 /** Every bill, newest first: take a full, part or split payment, or correct how one was paid. And the UPI details. */
-export default function PaymentsScreen() {
+function PaymentsScreen() {
   const profile = useProfile();
   const orders = useOrderStore((s) => s.orders);
   const [filter, setFilter] = useState<Filter>('all');
@@ -369,3 +370,5 @@ const styles = themedStyles(() => ({
     gap: 14,
   },
 }));
+
+export default withManagementLock(PaymentsScreen);

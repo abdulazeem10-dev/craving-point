@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 
@@ -13,7 +14,7 @@ import { colors, radius, themedStyles } from '../../theme';
 const PAPERS: Paper[] = [58, 80];
 
 /** The bill printer of this device: paper width, and on Android the Bluetooth printer. */
-export default function PrinterScreen() {
+function PrinterScreen() {
   const paper = usePrinterStore((s) => s.paper);
   const setPaper = usePrinterStore((s) => s.setPaper);
   return (
@@ -156,3 +157,5 @@ const styles = themedStyles(() => ({
     borderColor: colors.red,
   },
 }));
+
+export default withManagementLock(PrinterScreen);

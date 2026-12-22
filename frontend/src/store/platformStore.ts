@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { api, messageOf, statusOf } from '../api/client';
+import type { AppLockStatus } from '../sync/types';
 import type { Secret } from '../components/manage/SecretCard';
 import { formatDate, formatTime, plural } from '../utils/format';
 import { currentToken, useAuthStore } from './authStore';
@@ -9,6 +10,7 @@ import { showToast } from './toastStore';
 /* The super admin's side: every restaurant on this server, its owner account and its plan. */
 
 export interface Restaurant {
+  appLock?: AppLockStatus;
   id: string;
   name: string;
   ownerName: string;

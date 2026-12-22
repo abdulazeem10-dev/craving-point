@@ -172,3 +172,20 @@ test('a day with archived sales and a retained unpaid order reports both exactly
   assert.equal(report.unpaid.amount, 40);
   assert.equal(report.received.cash, 100);
 });
+
+test('management proof is sent only to its own session and can be cleared safely', async () => {
+  const { setManagementProof, clearManagementProof } = require('../src/api/client');
+  let headers;
+  global.fetch = async (_url, options) => { headers = options.headers; return response({ ok: true }); };
+  setManagementProof(owner, 'proof-one');
+  await api('/staff', { token: owner });
+  assert.equal(headers['X-App-Lock'], 'proof-one');
+  await api('/staff', { token: other });
+  assert.equal(headers['X-App-Lock'], undefined);
+  clearManagementProof('different-proof');
+  await api('/staff', { token: owner });
+  assert.equal(headers['X-App-Lock'], 'proof-one');
+  clearManagementProof('proof-one');
+  await api('/staff', { token: owner });
+  assert.equal(headers['X-App-Lock'], undefined);
+});

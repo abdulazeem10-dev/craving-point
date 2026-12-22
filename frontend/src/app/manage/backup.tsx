@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Keyboard, Linking, Platform } from 'react-native';
@@ -34,7 +35,7 @@ interface Result {
 const when = (ms: number) => `${formatDate(ms)}, ${formatTime(ms)}`;
 
 /** The nightly email from the server, backup files, and restoring one. */
-export default function BackupScreen() {
+function BackupScreen() {
   return (
     <ManageScreen title="Backup" subtitle="Copies of everything, outside the server">
       <EmailPanel />
@@ -390,3 +391,5 @@ function RestorePanel() {
     </Panel>
   );
 }
+
+export default withManagementLock(BackupScreen);

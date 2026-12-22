@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { BackHandler, Platform, ScrollView, View } from 'react-native';
@@ -14,7 +15,7 @@ import { ORDER_TYPE_LABEL, orderPlace, tableOrders, useOrderStore } from '../../
 import { colors, shadowLifted, themedStyles } from '../../theme';
 
 /** Screen 5: the bill. `fresh=1` means it was just checked out (takeaway / delivery) or billed (dine-in). */
-export default function BillScreen() {
+function BillScreen() {
   const { no, fresh } = useLocalSearchParams<{ no: string; fresh?: string }>();
   const isFresh = fresh === '1';
   const order = useOrderStore((s) => s.orders.find((o) => o.no === Number(no)));
@@ -175,3 +176,9 @@ const styles = themedStyles(() => ({
     flex: 1,
   },
 }));
+
+const ProtectedBill = withManagementLock(BillScreen);
+export default function BillRoute() {
+  const { fresh } = useLocalSearchParams<{ fresh?: string }>();
+  return fresh === '1' ? <BillScreen /> : <ProtectedBill />;
+}

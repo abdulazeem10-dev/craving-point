@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
@@ -23,7 +24,7 @@ import { formatRupees, plural } from '../../utils/format';
 type Filter = 'all' | 'soldout' | CategoryId;
 
 /** Every dish: mark it sold out here, or tap it to change its name and prices. */
-export default function ManageMenuScreen() {
+function ManageMenuScreen() {
   const insets = useSafeAreaInsets();
   const { gutter, maxContent } = useLayout();
   const menu = useMenuItems();
@@ -248,3 +249,5 @@ const styles = themedStyles(() => ({
     gap: 10,
   },
 }));
+
+export default withManagementLock(ManageMenuScreen);

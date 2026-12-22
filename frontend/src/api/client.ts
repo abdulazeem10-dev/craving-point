@@ -31,6 +31,13 @@ interface Options {
   timeoutMs?: number;
 }
 
+// Management access is kept in memory and bound to the current sign-in.
+let managementGrant: { token: string; proof: string } | null = null;
+export function setManagementProof(token: string, proof: string) { managementGrant = { token, proof }; }
+export function clearManagementProof(proof?: string) {
+  if (!proof || managementGrant?.proof === proof) managementGrant = null;
+}
+
 const OFFLINE = 'Could not reach the server. Check the internet connection and try again.';
 /** Allow background transfers time to finish on a slow connection. */
 const TIMEOUT_MS = 90_000;
@@ -39,6 +46,7 @@ export const INTERACTIVE_TIMEOUT_MS = 20_000;
 export async function api<T = unknown>(path: string, { method = 'GET', body, token, timeoutMs = TIMEOUT_MS }: Options = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (token && managementGrant?.token === token && managementGrant.proof) headers['X-App-Lock'] = managementGrant.proof;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   const abort = new AbortController();

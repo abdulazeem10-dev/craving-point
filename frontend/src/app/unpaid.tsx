@@ -1,3 +1,4 @@
+import { withManagementLock } from '../components/ManagementLock';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -16,7 +17,7 @@ import { formatPhone } from '../utils/phone';
 const nameOf = (o: Order) => (o.customer ? o.customer.name || formatPhone(o.customer.phone) : '');
 
 /** Money still to collect: bills closed without payment, and parcels that are not paid yet. Any day. */
-export default function UnpaidScreen() {
+function UnpaidScreen() {
   const orders = useOrderStore((s) => s.orders);
   const setPayment = useOrderStore((s) => s.setPayment);
   const list = useMemo(() => unpaidOrders(orders), [orders]);
@@ -111,3 +112,5 @@ const styles = themedStyles(() => ({
     gap: 8,
   },
 }));
+
+export default withManagementLock(UnpaidScreen);

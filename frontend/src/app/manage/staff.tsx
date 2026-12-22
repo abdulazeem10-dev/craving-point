@@ -1,3 +1,4 @@
+import { withManagementLock } from '../../components/ManagementLock';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
@@ -49,7 +50,7 @@ const passwordCard = (title: string, who: Pick<Staff, 'name' | 'username'>, pass
 });
 
 /** Separate sign-ins for staff, each with only the parts of the app that are ticked. */
-export default function StaffScreen() {
+function StaffScreen() {
   const [staff, setStaff] = useState<Staff[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Staff | 'new' | null>(null);
@@ -313,3 +314,5 @@ const styles = themedStyles(() => ({
     gap: 12,
   },
 }));
+
+export default withManagementLock(StaffScreen);
