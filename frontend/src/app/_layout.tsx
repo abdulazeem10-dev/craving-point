@@ -70,7 +70,7 @@ export default function RootLayout() {
   const profile = useDocStore((s) => s.profile);
   const authBlocked = useDocStore((s) => s.syncBlocked?.kind === 'auth');
   const cartOwner = useOrderStore((s) => s.cartOwner);
-  const owner = accountKey(token);
+  const owner = restaurant ? accountKey(token) : null;
   const pages = pagesFor(profile);
   const bills = can(profile, 'billing');
   const serves = bills || can(profile, 'orders');
@@ -78,7 +78,7 @@ export default function RootLayout() {
   const accessible = loaded && !authBlocked;
   // Let the screens render as soon as local state is ready. Font loading can finish in the background;
   // waiting for every font before mounting navigation delays first interaction on slower connections.
-  const ready = hydrated && cartOwner === owner;
+  const ready = hydrated && (!owner || cartOwner === owner);
 
   useEffect(() => {
     if (hydrated) useOrderStore.getState().bindCart(owner);

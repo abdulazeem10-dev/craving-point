@@ -123,8 +123,17 @@ export type Payment = PayMethod | null;
 
 export type ResumeResult = 'ok' | 'table-full' | 'table-removed' | 'missing';
 
+interface SavedCart {
+  cart: CartLine[];
+  cartType: CounterType;
+  cartCustomer: Customer | null;
+  hub: Hub;
+  tableArea: Area;
+}
+
 interface OrderState {
   cartOwner: string | null;
+  parkedCarts: Partial<Record<string, SavedCart>>;
   bindCart: (owner: string | null) => void;
   /** Takeaway or delivery order being built. */
   cart: CartLine[];
@@ -303,9 +312,20 @@ export const useOrderStore = create<OrderState>()(
 
       return {
         cartOwner: null,
+        parkedCarts: {},
         bindCart: (owner) => {
-          if (owner === get().cartOwner && owner !== null) return;
-          set({ cartOwner: owner, cart: [], cartCustomer: null, cartType: 'takeaway', hub: 'dinein', tableArea: 'nonac' });
+          // Keep the signed-out cart on this device. Only its owner can reuse it.
+          if (!owner || owner === get().cartOwner) return;
+          const state = get();
+          const parkedCarts = { ...state.parkedCarts };
+          if (state.cartOwner && (state.cart.length || state.cartCustomer)) {
+            const { cart, cartType, cartCustomer, hub, tableArea } = state;
+            parkedCarts[state.cartOwner] = { cart, cartType, cartCustomer, hub, tableArea };
+          }
+          const saved = parkedCarts[owner];
+          delete parkedCarts[owner];
+          set({ cartOwner: owner, parkedCarts, cart: [], cartCustomer: null, cartType: 'takeaway',
+            hub: 'dinein', tableArea: 'nonac', ...saved });
         },
         cart: [],
         cartType: 'takeaway',
@@ -446,6 +466,7 @@ export const useOrderStore = create<OrderState>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => ({
         cartOwner: s.cartOwner,
+        parkedCarts: s.parkedCarts,
         cart: s.cart,
         cartType: s.cartType,
         cartCustomer: s.cartCustomer,

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { FlatList, Pressable, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartBar } from '../components/CartBar';
@@ -9,7 +9,7 @@ import { Icon, orderTypeIcon } from '../components/Icon';
 import { ItemCard } from '../components/ItemCard';
 import { TextField } from '../components/manage/TextField';
 import { Txt } from '../components/Txt';
-import { categoriesOf, matchesSearch, type CategoryId, type MenuItem } from '../data/menu';
+import { categoriesOf, matchesSearch, type Category, type CategoryId, type MenuItem } from '../data/menu';
 import { AREA_LABEL } from '../data/tables';
 import { useLayout } from '../hooks/useLayout';
 import { targetParams, useOrderTarget } from '../hooks/useOrderTarget';
@@ -30,6 +30,7 @@ import { plural } from '../utils/format';
 import { formatPhone } from '../utils/phone';
 
 const NO_LINES: CartLine[] = [];
+type MenuRow = { kind: 'header'; category: Category; count: number } | { kind: 'items'; items: MenuItem[] };
 
 function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -88,23 +89,39 @@ export default function MenuScreen() {
 
   const [active, setActive] = useState<CategoryId>('combos');
   const activeRef = useRef(active);
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  /** Measured heights. Positions are summed from these because web layout events do not report moves. */
-  const bodyH = useRef<Partial<Record<CategoryId, number>>>({});
+  const listRef = useRef<FlatList<MenuRow>>(null);
   const lockUntil = useRef(0);
-  const headerH = useRef(44);
-  const [viewportH, setViewportH] = useState(0);
-  const [lastSectionH, setLastSectionH] = useState(0);
-
+  const { fontScale } = useWindowDimensions();
+  const headerHeight = Math.ceil(44 * Math.max(1, fontScale));
+  const rowHeight = Math.ceil((isTablet ? 280 : 120) * Math.max(1, fontScale));
   const columns = isTablet ? 2 : 1;
-  const sections = useMemo(
-    () =>
-      categories.map((c) => {
-        const items = menu.filter((m) => m.category === c.id);
-        return { category: c, rows: chunk(items, columns), count: items.length };
-      }),
-    [columns, menu, categories],
-  );
+  const { rows, offsets, headers, categoryOffsets } = useMemo(() => {
+    const rows: MenuRow[] = [];
+    const offsets: number[] = [];
+    const headers: number[] = [];
+    const categoryOffsets: Record<string, number> = {};
+    const byCategory = new Map<string, MenuItem[]>();
+    for (const item of menu) {
+      const group = byCategory.get(item.category) ?? [];
+      group.push(item);
+      byCategory.set(item.category, group);
+    }
+    let offset = 0;
+    for (const category of categories) {
+      const items = byCategory.get(category.id) ?? [];
+      categoryOffsets[category.id] = offset;
+      headers.push(rows.length);
+      offsets.push(offset);
+      rows.push({ kind: 'header', category, count: items.length });
+      offset += headerHeight;
+      for (const group of chunk(items, columns)) {
+        offsets.push(offset);
+        rows.push({ kind: 'items', items: group });
+        offset += rowHeight;
+      }
+    }
+    return { rows, offsets, headers, categoryOffsets };
+  }, [menu, categories, columns, headerHeight, rowHeight]);
 
   const inCartByItem = useMemo(() => {
     const map: Record<string, number> = {};
@@ -112,41 +129,26 @@ export default function MenuScreen() {
     return map;
   }, [lines]);
 
-  const topOf = (id: CategoryId) => {
-    let y = 0;
-    for (const c of categories) {
-      if (c.id === id) break;
-      y += headerH.current + (bodyH.current[c.id] ?? 0);
-    }
-    return y;
-  };
-
   const setActiveCat = (id: CategoryId) => {
     if (activeRef.current === id) return;
     activeRef.current = id;
     setActive(id);
   };
-
-  // Straight to the section, no scrolling past everything in between:
-  // the rail is used many times per order, so the jump should feel instant.
   const jumpTo = (id: CategoryId) => {
     setActiveCat(id);
     lockUntil.current = Date.now() + 250;
-    scrollRef.current?.scrollTo({ y: topOf(id), animated: false });
+    listRef.current?.scrollToOffset({ offset: categoryOffsets[id] ?? 0, animated: false });
   };
-
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (Date.now() < lockUntil.current || categories.length === 0) return;
-    const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
-    const y = contentOffset.y;
-    let current: CategoryId = categories[0].id;
-    for (const c of categories) {
-      if (topOf(c.id) <= y + 12) current = c.id;
+    if (Date.now() < lockUntil.current || !headers.length) return;
+    const y = e.nativeEvent.contentOffset.y;
+    let current = headers[0];
+    for (const index of headers) {
+      if (offsets[index] <= y + 12) current = index;
+      else break;
     }
-    if (y + layoutMeasurement.height >= contentSize.height - 2 && y > 0) {
-      current = categories[categories.length - 1].id;
-    }
-    setActiveCat(current);
+    const row = rows[current];
+    if (row.kind === 'header') setActiveCat(row.category.id);
   };
 
   const closeSearch = () => {
@@ -159,56 +161,12 @@ export default function MenuScreen() {
   }, [target]);
 
   const cartBarSpace = cartCount > 0 ? 84 + insets.bottom : 16 + insets.bottom;
-  // Extra room at the end so the last category can scroll up to the top.
-  const tailSpacer = Math.max(cartBarSpace, viewportH - lastSectionH - 44);
-
-  const children: React.ReactNode[] = [];
-  sections.forEach((s, i) => {
-    children.push(
-      <View
-        key={`h-${s.category.id}`}
-        style={styles.sectionHeader}
-        onLayout={(e: LayoutChangeEvent) => {
-          headerH.current = e.nativeEvent.layout.height;
-        }}
-      >
-        <Txt size={isTablet ? 17 : 15} weight="semibold">
-          {s.category.label}
-        </Txt>
-        <Txt size={12} color={colors.muted}>
-          {plural(s.count, 'item')}
-        </Txt>
-      </View>,
-    );
-    children.push(
-      <View
-        key={`s-${s.category.id}`}
-        style={styles.sectionBody}
-        onLayout={(e: LayoutChangeEvent) => {
-          const { height } = e.nativeEvent.layout;
-          bodyH.current[s.category.id] = height;
-          if (i === sections.length - 1) setLastSectionH(height);
-        }}
-      >
-        {s.rows.map((row, r) => (
-          <View key={r} style={styles.row}>
-            {row.map((item) => (
-              <ItemCard
-                key={item.id}
-                item={item}
-                layout={isTablet ? 'tile' : 'row'}
-                inCart={inCartByItem[item.id]}
-                list={list}
-                soldOut={item.soldOut}
-                onPress={openItem}
-              />
-            ))}
-            {row.length < columns ? <View style={{ flex: 1 }} /> : null}
-          </View>
-        ))}
-      </View>,
-    );
-  });
+  // Allow the last category to reach the top of the viewport.
+  const [viewportH, setViewportH] = useState(0);
+  const lastCategory = categories[categories.length - 1];
+  const lastStart = lastCategory ? categoryOffsets[lastCategory.id] ?? 0 : 0;
+  const totalHeight = rows.length ? offsets[rows.length - 1] + (rows[rows.length - 1].kind === 'header' ? headerHeight : rowHeight) : 0;
+  const tailSpacer = Math.max(cartBarSpace, viewportH - (totalHeight - lastStart));
 
   return (
     <View style={styles.screen}>
@@ -274,7 +232,7 @@ export default function MenuScreen() {
           value={search}
           onChangeText={(t) => {
             setSearch(t);
-            scrollRef.current?.scrollTo({ y: 0, animated: false });
+            listRef.current?.scrollToOffset({ offset: 0, animated: false });
           }}
           placeholder="Dish name or quick code"
           autoCorrect={false}
@@ -285,23 +243,41 @@ export default function MenuScreen() {
 
       <View style={styles.body}>
         <CategoryRail categories={categories} active={active} onSelect={jumpTo} width={railWidth} isTablet={isTablet} />
-        <ScrollView
-          ref={scrollRef}
+        <FlatList
+          ref={listRef}
+          data={rows}
+          keyExtractor={(row) => row.kind === 'header' ? 'h-' + row.category.id : 'i-' + row.items[0].id}
           style={styles.list}
           onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
           onScroll={onScroll}
           scrollEventThrottle={32}
-          stickyHeaderIndices={children.map((_, i) => i).filter((i) => i % 2 === 0)}
+          stickyHeaderIndices={headers}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          getItemLayout={(_, index) => ({ length: rows[index].kind === 'header' ? headerHeight : rowHeight, offset: offsets[index], index })}
           contentContainerStyle={{ paddingHorizontal: isTablet ? 16 : 10 }}
-        >
-          {children}
-          {categories.length === 0 ? (
-            <Txt size={14} color={colors.muted} align="center" style={styles.none}>
-              {search ? 'No dish matches.' : 'The menu is empty. Add dishes in Menu & prices.'}
-            </Txt>
-          ) : null}
-          <View style={{ height: tailSpacer }} />
-        </ScrollView>
+          renderItem={({ item: row }) => row.kind === 'header' ? (
+            <View style={[styles.sectionHeader, { height: headerHeight }]}>
+              <Txt size={isTablet ? 17 : 15} weight="semibold">{row.category.label}</Txt>
+              <Txt size={12} color={colors.muted}>{plural(row.count, 'item')}</Txt>
+            </View>
+          ) : (
+            <View style={{ height: rowHeight, paddingBottom: 10 }}>
+              <View style={[styles.row, { flex: 1 }]}>
+                {row.items.map((item) => (
+                  <ItemCard key={item.id} item={item} layout={isTablet ? 'tile' : 'row'}
+                    inCart={inCartByItem[item.id]} list={list} soldOut={item.soldOut} onPress={openItem} />
+                ))}
+                {row.items.length < columns ? <View style={{ flex: 1 }} /> : null}
+              </View>
+            </View>
+          )}
+          ListEmptyComponent={<Txt size={14} color={colors.muted} align="center" style={styles.none}>
+            {search ? 'No dish matches.' : 'The menu is empty. Add dishes in Menu & prices.'}
+          </Txt>}
+          ListFooterComponent={<View style={{ height: tailSpacer }} />}
+        />
       </View>
 
       <CartBar count={cartCount} total={cartTotal} onPress={viewOrder} bottomInset={insets.bottom} />

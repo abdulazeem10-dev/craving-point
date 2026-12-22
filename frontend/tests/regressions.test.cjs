@@ -46,6 +46,7 @@ const { createBackup } = require('../src/utils/backup');
 const { receiptLogoRaster, receiptWatermarkPath, watermarkOpacity } = require('../src/print/receiptLogo');
 const { buildReport } = require('../src/utils/report');
 const { useIdleStore, checkIdle, recordActivity, resumeActivity } = require('../src/store/idleStore');
+const { foodImageUri } = require('../src/utils/foodImage');
 Module._load = loadModule;
 
 const token = (claims) => 'header.' + Buffer.from(JSON.stringify({
@@ -58,6 +59,15 @@ const data = { menu: [{ id: 'qa-dish', name: 'QA dish', price: 90 }], inventory:
 const ownerProfile = { role: 'restaurant_admin', name: 'QA Owner' };
 const staffProfile = { role: 'restaurant_staff', permissions: ['reports'], name: 'QA Owner' };
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+test('Cloudinary images are sized for display without rewriting other hosts', () => {
+  const uri = 'https://res.cloudinary.com/example/image/upload/v123/meal.jpg';
+  assert.match(foodImageUri(uri, 92), /\/f_auto,q_auto,c_fill,w_240,h_180\/v123\/meal.jpg$/);
+  assert.match(foodImageUri(uri, 500), /w_720,h_540/);
+  const other = 'https://example.com/image/upload/meal.jpg';
+  assert.equal(foodImageUri(other, 92), other);
+  assert.equal(foodImageUri('invalid', 92), 'invalid');
+});
 function server(profile, state = data) {
   global.fetch = async (url, options) => {
     const path = new URL(url).pathname;
@@ -125,11 +135,15 @@ test('cart and customer details are cleared only when switching account', () => 
   const cart = useOrderStore.getState();
   cart.bindCart(accountKey(owner));
   cart.setCartCustomer({ name: 'QA customer', phone: '9876543210', address: 'QA address' });
+  cart.bindCart(null);
+  assert.equal(useOrderStore.getState().cartCustomer.name, 'QA customer');
   cart.bindCart(accountKey(owner));
   assert.equal(useOrderStore.getState().cartCustomer.name, 'QA customer');
   cart.bindCart(accountKey(other));
   assert.equal(useOrderStore.getState().cartCustomer, null);
   assert.deepEqual(useOrderStore.getState().cart, []);
+  cart.bindCart(accountKey(owner));
+  assert.equal(useOrderStore.getState().cartCustomer.name, 'QA customer');
 });
 
 test('telephone and receipt defaults respect validation and restaurant identity', () => {
