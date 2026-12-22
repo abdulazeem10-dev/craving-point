@@ -288,8 +288,8 @@ function ManagementPinPanel() {
   if (!profile.appLock?.enabled) return null;
   const save = async () => {
     if (busy) return;
-    if (pin.length !== 6 || next.length !== 6 || next !== confirm || pin === next) {
-      setError('Enter your current PIN and a different, matching six-digit new PIN.'); return;
+    if (![4, 6].includes(pin.length) || ![4, 6].includes(next.length) || next !== confirm || pin === next) {
+      setError('Enter your current PIN and a different, matching 4 or 6 digit new PIN.'); return;
     }
     setBusy(true); setError('');
     try {

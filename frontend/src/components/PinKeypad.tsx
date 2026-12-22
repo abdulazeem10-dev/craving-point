@@ -9,7 +9,7 @@ export function PinKeypad({ title, busy, onComplete, onBack }: {
   title: string; busy: boolean; onComplete: (pin: string) => void; onBack?: () => void;
 }) {
   const [digits, setDigits] = useState('');
-  const [keyboard, setKeyboard] = useState(false);
+  const [keyboard, setKeyboard] = useState(true);
   const value = useRef('');
   const input = useRef<ElementRef<typeof TextInput>>(null);
   useEffect(() => {
@@ -19,11 +19,13 @@ export function PinKeypad({ title, busy, onComplete, onBack }: {
     if (busy) return;
     const next = text.replace(/\D/g, '').slice(0, 6);
     value.current = next;
-    if (next.length === 6) {
-      value.current = '';
-      setDigits('');
-      onComplete(next);
-    } else setDigits(next);
+    setDigits(next);
+  };
+  const submit = () => {
+    if (busy || ![4, 6].includes(value.current.length)) return;
+    const entered = value.current;
+    value.current = ''; setDigits('');
+    onComplete(entered);
   };
   const press = (key: string) => {
     if (busy) return;
@@ -33,13 +35,13 @@ export function PinKeypad({ title, busy, onComplete, onBack }: {
   return <View style={styles.body}>
     <Icon name="lock" size={30} color={colors.red} />
     <Txt size={24} weight="bold">{title}</Txt>
-    <Txt size={14} color={colors.muted}>Enter your six-digit PIN</Txt>
+    <Txt size={14} color={colors.muted}>Enter your 4 or 6 digit PIN</Txt>
     <TextInput ref={input} value={digits} onChangeText={update} autoFocus editable={!busy}
-      accessibilityLabel="Enter management PIN" secureTextEntry keyboardType="number-pad"
+      onSubmitEditing={submit} returnKeyType="done" accessibilityLabel="Enter management PIN" secureTextEntry placeholder="PIN" placeholderTextColor={colors.muted} keyboardType="number-pad"
       showSoftInputOnFocus={keyboard} inputMode={keyboard ? 'numeric' : 'none'} autoComplete="off" style={keyboard ? styles.visibleInput : styles.input} />
-    <View style={styles.dots} accessibilityLabel={digits.length + ' of 6 digits entered'}>
+    {!keyboard ? <View style={styles.dots} accessibilityLabel={digits.length + ' of 6 digits entered'}>
       {Array.from({ length: 6 }, (_, i) => <View key={i} style={[styles.dot, i < digits.length && styles.filled]} />)}
-    </View>
+    </View> : null}
     {busy ? <ActivityIndicator color={colors.red} /> : null}
     <View style={styles.grid}>
       {['1','2','3','4','5','6','7','8','9','','0','delete'].map(key =>
@@ -48,6 +50,9 @@ export function PinKeypad({ title, busy, onComplete, onBack }: {
           <View style={styles.circle}>{key === 'delete' ? <Icon name="back" size={22} /> : <Txt size={25} weight="medium">{key}</Txt>}</View>
         </Pressable> : <View key="empty" style={styles.key} />)}
     </View>
+    <Pressable accessibilityRole="button" disabled={busy || ![4, 6].includes(digits.length)} onPress={submit} style={styles.back}>
+      <Txt size={16} color={colors.red} weight="semibold">Continue</Txt>
+    </Pressable>
     <Pressable accessibilityRole="button" onPress={() => { input.current?.blur(); setKeyboard(v => !v); }} style={styles.back}>
       <Txt size={14} color={colors.red} weight="semibold">{keyboard ? 'Show keypad' : 'Use device keyboard'}</Txt>
     </Pressable>
