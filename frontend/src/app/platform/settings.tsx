@@ -156,7 +156,7 @@ function Customization({ settings }: { settings: PlatformSettings }) {
       <TextField label="Application name" value={form.name} onChangeText={(name) => set({ name })} maxLength={60} />
       <View style={styles.tight}>
         <TextField
-          label="Contact shown when a trial ends"
+          label="Subscription support contact"
           optional
           value={form.supportContact ?? ''}
           onChangeText={(supportContact) => set({ supportContact })}
@@ -164,7 +164,7 @@ function Customization({ settings }: { settings: PlatformSettings }) {
           maxLength={120}
         />
         <Txt size={13} color={colors.muted}>
-          Restaurants see this on the “trial ended” screen, to buy the full plan.
+          Restaurants see this when their subscription needs activation.
         </Txt>
       </View>
       <View style={styles.tight}>

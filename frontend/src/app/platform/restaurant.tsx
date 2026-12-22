@@ -31,7 +31,6 @@ const startForm = (r?: Restaurant) => ({
   address: r?.address ?? '',
   gstin: r?.gstin ?? '',
   taxRate: String(r?.taxRate ?? 0),
-  trialDays: '4',
   ownerName: r?.ownerName ?? '',
   email: r?.email ?? '',
   username: r?.username ?? '',
@@ -64,14 +63,14 @@ function RestaurantForm({ id, restaurant }: { id?: string; restaurant?: Restaura
     setBusy(true);
     setError(null);
     try {
-      const { trialDays, ...rest } = clean;
+      const rest = clean;
       if (restaurant) {
         await platformApi(restaurantPath(restaurant), { method: 'PUT', body: { ...rest, features } });
         showToast(`${clean.name} is saved`);
       } else {
         const r = await platformApi<{ restaurant: Restaurant & { temporaryPassword: string } }>('/restaurants', {
           method: 'POST',
-          body: { ...rest, trialDays, features },
+          body: { ...rest, features },
         });
         setSecret(loginSecret('Restaurant organization created', r.restaurant, r.restaurant.temporaryPassword));
       }
@@ -112,15 +111,6 @@ function RestaurantForm({ id, restaurant }: { id?: string; restaurant?: Restaura
         <TextField label="Address" value={form.address} onChangeText={set('address')} maxLength={200} />
         <TextField label="Website" optional value={form.website} onChangeText={set('website')} placeholder="example.com" autoCapitalize="none" keyboardType="url" />
         <TextField label="GST number" optional value={form.gstin} onChangeText={set('gstin')} autoCapitalize="characters" maxLength={15} />
-        {restaurant ? null : (
-          <TextField
-            label="Free trial days (0 = lifetime plan)"
-            value={form.trialDays}
-            onChangeText={(t) => set('trialDays')(t.replace(/\D/g, ''))}
-            keyboardType="number-pad"
-            maxLength={4}
-          />
-        )}
       </Card>
 
       <Card title="Restaurant admin account" note={restaurant ? undefined : 'The owner gets a temporary password that you pass on.'}>

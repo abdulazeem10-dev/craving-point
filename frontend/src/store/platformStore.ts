@@ -185,12 +185,12 @@ export function planStatus(r: Restaurant): Status {
   const s = r.subscription ?? { plan: 'full' };
   const code = r.activationCodePending ? ' · code given' : '';
   if (s.plan === 'full') return { text: `Lifetime · active${code}`, tone: 'good' };
-  if (s.plan === 'blocked') return { text: `Blocked by you · locked${code}`, tone: 'bad' };
-  const name = s.plan === 'paid' ? 'Subscription' : 'Free trial';
+  if (s.plan === 'blocked' || s.plan === 'inactive') return { text: `Subscription inactive${code}`, tone: 'bad' };
+  const name = 'Subscription';
   if (s.locked) return { text: `${name} ended · locked${code}`, tone: 'bad' };
   const days = s.daysLeft ?? 0;
   const ends = s.trialEndsAt ? ` (ends ${formatMoment(Date.parse(s.trialEndsAt))})` : '';
-  return { text: `${name} · ${plural(days, 'day')} left${ends}${code}`, tone: s.plan === 'paid' && days > 5 ? 'good' : 'warn' };
+  return { text: `${name} · ${plural(days, 'day')} left${ends}${code}`, tone: days > 5 ? 'good' : 'warn' };
 }
 
 export function dataStatus(r: Restaurant): Status {

@@ -4,10 +4,11 @@ import { useOrderStore } from '../store/orderStore';
 import { startSession } from '../sync/docStore';
 import { accountKey, api, ApiError, claimsOf, INTERACTIVE_TIMEOUT_MS, isPlatformToken, validSession } from './client';
 
-interface LoginAnswer {
+export interface LoginAnswer {
   token: string;
   role: string;
   mustChangePassword?: boolean;
+  subscription?: { locked: boolean; plan: string };
 }
 
 export async function askToken(login: string, password: string) {

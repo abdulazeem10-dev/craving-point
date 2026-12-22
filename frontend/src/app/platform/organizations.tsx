@@ -33,7 +33,7 @@ export default function Organizations() {
   const [search, setSearch] = useState('');
   const [planFor, setPlanFor] = useState<string | null>(null);
   const [viewing, setViewing] = useState<Restaurant | null>(null);
-  const [asking, setAsking] = useState<{ what: 'off' | 'remove'; r: Restaurant } | null>(null);
+  const [asking, setAsking] = useState<{ what: 'remove'; r: Restaurant } | null>(null);
   const { askReset, dialogs } = useOwnerPassword();
   const q = search.trim().toLowerCase();
   const list = restaurants.filter((r) =>
@@ -104,7 +104,7 @@ export default function Organizations() {
                     <Detail icon="upload" text={backup.text} color={backup.tone === 'good' ? undefined : toneColor(backup.tone)} />
                   </View>
                   <View style={styles.actions}>
-                    <Button small label="Plan / trial" kind="primary" onPress={() => setPlanFor(r.id)} />
+                    <Button small label="Subscription" kind="primary" onPress={() => setPlanFor(r.id)} />
                     <Button small label="View" onPress={() => setViewing(r)} />
                     <Button
                       small
@@ -113,10 +113,8 @@ export default function Organizations() {
                     />
                     <Button small label="Reset password" onPress={() => askReset(r)} />
                     {r.active === false ? (
-                      <Button small label="Activate" onPress={() => setActive(r, true)} />
-                    ) : (
-                      <Button small label="Deactivate" onPress={() => setAsking({ what: 'off', r })} />
-                    )}
+                      <Button small label="Enable code entry" onPress={() => setActive(r, true)} />
+                    ) : null}
                     <Button
                       small
                       label="Delete"
@@ -134,18 +132,6 @@ export default function Organizations() {
 
       {plan ? <PlanSheet restaurant={plan} onClose={() => setPlanFor(null)} /> : null}
       {viewing ? <ViewCard r={viewing} onClose={() => setViewing(null)} /> : null}
-      {asking?.what === 'off' ? (
-        <ConfirmDialog
-          title={`Deactivate ${asking.r.name}?`}
-          message="Nobody there can sign in until you activate it again. Their data stays."
-          confirmLabel="Yes, deactivate"
-          onConfirm={() => {
-            setAsking(null);
-            setActive(asking.r, false);
-          }}
-          onCancel={() => setAsking(null)}
-        />
-      ) : null}
       {asking?.what === 'remove' ? (
         <ConfirmDialog
           title={`Delete ${asking.r.name}?`}

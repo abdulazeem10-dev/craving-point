@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, View } from 'react-native';
 
-import { messageOf, wakeServer } from '../api/client';
-import { askToken, openSession } from '../api/session';
+import { api, messageOf, wakeServer } from '../api/client';
+import { askToken, openSession, type LoginAnswer } from '../api/session';
+import { ActivationForm } from '../components/ActivationForm';
 import { AppButton } from '../components/AppButton';
 import { AuthCard } from '../components/AuthCard';
 import { CheckRow } from '../components/manage/CheckRow';
@@ -24,6 +25,13 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   /** Signed in with a temporary password: it only works for choosing a new one. */
   const [setupToken, setSetupToken] = useState<string | null>(null);
+  const [activation, setActivation] = useState<LoginAnswer | null>(null);
+
+  const finishSignIn = async (answer: LoginAnswer) => {
+    if (answer.subscription?.locked) setActivation(answer);
+    else if (answer.mustChangePassword) setSetupToken(answer.token);
+    else await openSession(answer.token, remember, login);
+  };
 
   useEffect(wakeServer, []);
 
@@ -36,8 +44,7 @@ export default function LoginScreen() {
     Keyboard.dismiss();
     try {
       const answer = await askToken(login, password);
-      if (answer.mustChangePassword) setSetupToken(answer.token);
-      else await openSession(answer.token, remember, login);
+      await finishSignIn(answer);
     } catch (e) {
       setError(messageOf(e));
     } finally {
@@ -46,6 +53,21 @@ export default function LoginScreen() {
     }
   };
 
+  if (activation) {
+    return <AuthCard title="Activate subscription" text="Your subscription is inactive or has ended. Enter the code provided by your platform administrator.">
+      {activation.role === 'restaurant_admin' ? <ActivationForm onActivate={async code => {
+        await api('/subscription/activate', { method: 'POST', token: activation.token, body: { code } });
+        setActivation(null);
+        if (activation.mustChangePassword) setSetupToken(activation.token);
+        else await openSession(activation.token, remember, login);
+      }} /> : <Txt size={14}>Ask the restaurant owner to activate the subscription.</Txt>}
+      <AppButton label="Back to sign in" variant="outline" onPress={() => {
+        void api('/auth/logout', { method: 'POST', token: activation.token }).catch(() => {});
+        setActivation(null);
+      }} />
+    </AuthCard>;
+  }
+
   if (setupToken) {
     return (
       <AuthCard title="Choose your own password" text="The password you were given is only for the first sign-in.">
@@ -53,7 +75,7 @@ export default function LoginScreen() {
           token={setupToken}
           onDone={async (next) => {
             const answer = await askToken(login, next);
-            await openSession(answer.token, remember, login);
+            await finishSignIn(answer);
           }}
         />
         <AppButton label="Back" variant="outline" onPress={() => setSetupToken(null)} />
