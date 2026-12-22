@@ -1,15 +1,14 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
-import { AppState, Keyboard } from 'react-native';
+import { AppState } from 'react-native';
 
 import { api, clearManagementProof, messageOf, setManagementProof } from '../api/client';
 import { isOwner, useProfile } from '../store/access';
 import { currentToken, useAuthStore } from '../store/authStore';
 import { useDocStore } from '../sync/docStore';
 import type { AppLockStatus } from '../sync/types';
-import { AppButton } from './AppButton';
-import { ManageScreen, Notice, Panel } from './manage/ManageScreen';
-import { TextField } from './manage/TextField';
+import { ManageScreen, Notice } from './manage/ManageScreen';
+import { PinKeypad } from './PinKeypad';
 
 export interface UnlockResult {
   appLock: AppLockStatus;
@@ -30,7 +29,7 @@ export function withManagementLock<T extends object>(Screen: ComponentType<T>) {
     const [grant, setGrant] = useState<(UnlockResult & { token: string }) | null>(null);
     const [pin, setPin] = useState('');
     const [next, setNext] = useState('');
-    const [confirm, setConfirm] = useState('');
+    const [stage, setStage] = useState<'pin' | 'new' | 'confirm'>('pin');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const grantRef = useRef<UnlockResult | null>(null);
@@ -42,7 +41,7 @@ export function withManagementLock<T extends object>(Screen: ComponentType<T>) {
       setGrant(null);
       setPin('');
       setNext('');
-      setConfirm('');
+      setStage('pin');
       setError('');
       setBusy(false);
     }, []);
@@ -58,18 +57,23 @@ export function withManagementLock<T extends object>(Screen: ComponentType<T>) {
       return () => clearTimeout(timer);
     }, [grant, reset]);
 
-    const unlock = async () => {
-      if (busy || !token) return;
-      if (pin.length !== 6 || (lock?.temporary && (next.length !== 6 || next !== confirm))) {
-        setError(lock?.temporary ? 'Enter the temporary PIN and matching six-digit new PIN.' : 'Enter your six-digit PIN.');
-        return;
+    const enter = (value: string) => {
+      if (busy) return;
+      setError('');
+      if (lock?.temporary && stage === 'pin') { setPin(value); setStage('new'); return; }
+      if (lock?.temporary && stage === 'new') { setNext(value); setStage('confirm'); return; }
+      if (lock?.temporary && value !== next) {
+        setError('PINs did not match. Choose your new PIN again.'); setStage('new'); return;
       }
+      void unlock(lock?.temporary ? pin : value, lock?.temporary ? next : undefined);
+    };
+    const unlock = async (entered: string, newPin?: string) => {
+      if (!token) return;
       const request = ++generation.current;
       setBusy(true);
-      setError('');
       try {
         const result = await api<UnlockResult>('/app-lock/unlock', {
-          method: 'POST', token, body: { pin, ...(lock?.temporary ? { newPin: next } : {}) },
+          method: 'POST', token, body: { pin: entered, ...(newPin ? { newPin } : {}) },
         });
         if (request !== generation.current || currentToken() !== token) return;
         if (result.appLock.enabled && (!result.proof || result.expiresAt <= Date.now())) throw Error('Unable to unlock management. Try again.');
@@ -79,10 +83,9 @@ export function withManagementLock<T extends object>(Screen: ComponentType<T>) {
           grantRef.current = result;
           setGrant({ ...result, token });
         }
-        setPin(''); setNext(''); setConfirm('');
-        Keyboard.dismiss();
+        setPin(''); setNext(''); setStage('pin');
       } catch (e) {
-        if (request === generation.current) setError(messageOf(e));
+        if (request === generation.current) { setError(messageOf(e)); setStage('pin'); setPin(''); setNext(''); }
       } finally {
         if (request === generation.current) setBusy(false);
       }
@@ -93,20 +96,12 @@ export function withManagementLock<T extends object>(Screen: ComponentType<T>) {
     const setup = lock.temporary;
     return (
       <ManageScreen title="App lock" subtitle="Management access">
-        <Panel title={setup ? 'Set your management PIN' : 'Enter management PIN'}
-          note={setup ? 'The restaurant admin must replace the temporary PIN before management can be opened.' : 'Enter the six-digit PIN to open this screen.'}>
-          {setup && !isOwner(profile) ? null : <>
-            <TextField label={setup ? 'Temporary PIN' : 'Management PIN'} value={pin} onChangeText={v => setPin(pinDigits(v))}
-              keyboardType="number-pad" secureTextEntry maxLength={6} />
-            {setup ? <>
-              <TextField label="New PIN" value={next} onChangeText={v => setNext(pinDigits(v))} keyboardType="number-pad" secureTextEntry maxLength={6} />
-              <TextField label="Confirm new PIN" value={confirm} onChangeText={v => setConfirm(pinDigits(v))} keyboardType="number-pad" secureTextEntry maxLength={6} />
-            </> : null}
-            {error ? <Notice bad text={error} /> : null}
-            <AppButton label={busy ? 'Checking PIN…' : setup ? 'Set PIN and continue' : 'Unlock'} disabled={busy} onPress={() => void unlock()} />
-          </>}
-          <AppButton label="Back to billing" variant="outline" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
-        </Panel>
+        {setup && !isOwner(profile) ? <Notice bad text="Ask the restaurant admin to set the management PIN first." /> : <>
+          <PinKeypad key={stage} busy={busy} onComplete={enter}
+            title={setup ? stage === 'pin' ? 'Enter temporary PIN' : stage === 'new' ? 'Create your PIN' : 'Confirm your PIN' : 'Enter management PIN'}
+            onBack={stage !== 'pin' ? () => { setStage(stage === 'confirm' ? 'new' : 'pin'); setError(''); } : undefined} />
+          {error ? <Notice bad text={error} /> : null}
+        </>}
       </ManageScreen>
     );
   };
