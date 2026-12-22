@@ -47,6 +47,7 @@ const { receiptLogoRaster, receiptWatermarkPath, watermarkOpacity } = require('.
 const { buildReport } = require('../src/utils/report');
 const { useIdleStore, checkIdle, recordActivity, resumeActivity } = require('../src/store/idleStore');
 const { foodImageUri } = require('../src/utils/foodImage');
+const { pickedImageSource } = require('../src/utils/photoSource');
 Module._load = loadModule;
 
 const token = (claims) => 'header.' + Buffer.from(JSON.stringify({
@@ -67,6 +68,17 @@ test('Cloudinary images are sized for display without rewriting other hosts', ()
   const other = 'https://example.com/image/upload/meal.jpg';
   assert.equal(foodImageUri(other, 92), other);
   assert.equal(foodImageUri('invalid', 92), 'invalid');
+});
+
+test('web photo processing uses file contents while native keeps its local URI', () => {
+  const asset = { uri: 'blob:temporary', base64: 'YWJj', mimeType: 'image/png' };
+  assert.equal(pickedImageSource(asset, true), 'data:image/png;base64,YWJj');
+  assert.equal(pickedImageSource(asset, false), 'blob:temporary');
+  assert.equal(pickedImageSource({ uri: 'file:///photo.jpg' }, true), 'file:///photo.jpg');
+  const config = JSON.parse(fs.readFileSync(require.resolve('../vercel.json'), 'utf8'));
+  const policy = config.headers.flatMap(h => h.headers).find(h => h.key === 'Content-Security-Policy').value;
+  assert.match(policy, /img-src [^;]*blob:/);
+  assert.doesNotMatch(policy, /script-src [^;]*blob:/);
 });
 function server(profile, state = data) {
   global.fetch = async (url, options) => {
