@@ -41,7 +41,6 @@ export function CategoryRail({ categories, active, onSelect, width, isTablet }: 
                 weight={on ? 'semibold' : 'medium'}
                 color={on ? colors.red : colors.muted}
                 align="center"
-                numberOfLines={2}
                 style={styles.label}
               >
                 {c.label}
@@ -90,7 +89,6 @@ const styles = themedStyles(() => ({
     backgroundColor: colors.red,
   },
   label: {
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
+    alignSelf: 'stretch',
   },
 }));

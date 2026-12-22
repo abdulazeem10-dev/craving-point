@@ -11,7 +11,7 @@ export function useLayout() {
     /** Minimum touch target. */
     hit: isTablet ? 56 : 48,
     /** Category rail width on the menu screen. */
-    railWidth: isTablet ? 108 : 76,
+    railWidth: isTablet ? 120 : 92,
     /** Side padding for screens. */
     gutter: isTablet ? 24 : 16,
     /** Content stops growing past this on very wide screens. */

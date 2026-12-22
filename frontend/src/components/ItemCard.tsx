@@ -72,7 +72,7 @@ function PriceRow({
         </Txt>
       ) : (
         <View style={styles.addDot}>
-          <Icon name="plus" size={18} color="#FFFFFF" strokeWidth={2.6} />
+          <Icon name="plus" size={22} color="#FFFFFF" strokeWidth={2.6} />
         </View>
       )}
     </View>
@@ -191,12 +191,12 @@ const styles = themedStyles(() => ({
     opacity: 0.55,
   },
   soldOutText: {
-    lineHeight: 32,
+    lineHeight: 48,
   },
   addDot: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: colors.red,
     alignItems: 'center',
     justifyContent: 'center',
