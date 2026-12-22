@@ -30,7 +30,7 @@ import { useRestaurant } from '../store/settingsStore';
 import { useThemeStore } from '../store/themeStore';
 import { flushSave, signOut, useDocStore } from '../sync/docStore';
 import { colors, shadow, themedStyles } from '../theme';
-import { formatDayHeading, formatRupees, plural } from '../utils/format';
+import { formatDayHeading, formatRupees, formatTime, plural } from '../utils/format';
 
 /** The live sections on Home, top to bottom, with how their count reads. */
 const MODES: { type: OrderType; one: string; many: string }[] = [
@@ -139,7 +139,7 @@ export default function HomeScreen() {
               {restaurant.name}
             </Txt>
             <Txt size={13} color={colors.muted}>
-              {[restaurant.subtitle, formatDayHeading(now)].filter(Boolean).join(' · ')}
+              {[formatDayHeading(now), formatTime(now)].filter(Boolean).join(' · ')}
             </Txt>
           </View>
           <PressScale
@@ -236,9 +236,9 @@ export default function HomeScreen() {
               <SmallCard
                 icon="wallet"
                 label="Not paid"
-                value={profile.appLock?.enabled ? 'PIN' : formatRupees(due)}
-                active={!profile.appLock?.enabled && due > 0}
-                hint={profile.appLock?.enabled ? 'Unlock to view' : 'to collect'}
+                value={formatRupees(due)}
+                active={due > 0}
+                hint="to collect"
                 onPress={() => router.push('/unpaid')}
               />
             ) : null}

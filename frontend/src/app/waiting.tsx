@@ -1,4 +1,3 @@
-import { withManagementLock } from '../components/ManagementLock';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
@@ -37,4 +36,4 @@ function WaitingScreen() {
   );
 }
 
-export default withManagementLock(WaitingScreen);
+export default WaitingScreen;

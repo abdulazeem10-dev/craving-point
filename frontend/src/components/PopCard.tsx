@@ -2,7 +2,6 @@ import { useCallback, useEffect, type ReactNode } from 'react';
 import { BackHandler, Modal, Pressable, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { scheduleOnRN } from 'react-native-worklets';
 
 import { colors, shadow, themedStyles } from '../theme';
 import { AppButton } from './AppButton';
@@ -46,12 +45,9 @@ export function PopCard({ children, onDismiss, maxWidth = 460, modal = false, qu
     (after) => {
       if (closing.get()) return;
       closing.set(true);
-      const done = () => after?.();
-      p.set(
-        withTiming(0, { duration: quick ? 120 : 160, easing: EASE_OUT }, () => {
-          scheduleOnRN(done);
-        }),
-      );
+      // Run the requested action immediately; navigation and payment must not wait for an exit animation.
+      if (after) { after(); return; }
+      p.set(withTiming(0, { duration: quick ? 120 : 160, easing: EASE_OUT }));
     },
     [p, closing, quick],
   );

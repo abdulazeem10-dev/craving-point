@@ -4,6 +4,7 @@ import { Keyboard, useWindowDimensions, View } from 'react-native';
 
 import { api, messageOf, restaurantIdOf } from '../../api/client';
 import { pinDigits, updateLockStatus, type UnlockResult } from '../../components/ManagementLock';
+import { useIdleStore } from '../../store/idleStore';
 import { useProfile } from '../../store/access';
 import { askToken, openSession } from '../../api/session';
 import { AppButton } from '../../components/AppButton';
@@ -37,6 +38,7 @@ function SettingsScreen() {
       <AcChargePanel />
       <PasswordPanel />
       <ManagementPinPanel />
+      <IdlePanel />
     </ManageScreen>
   );
 }
@@ -309,5 +311,16 @@ function ManagementPinPanel() {
       <AppButton label={busy ? 'Saving…' : 'Save PIN'} disabled={busy} onPress={() => void save()} />
       <AppButton label="Cancel" variant="outline" onPress={() => { setOpen(false); setPin(''); setNext(''); setConfirm(''); setError(''); }} />
     </> : <AppButton label="Change management PIN" variant="outline" onPress={() => setOpen(true)} />}
+  </Panel>;
+}
+
+function IdlePanel() {
+  const minutes = useIdleStore(s => s.minutes);
+  const setMinutes = useIdleStore(s => s.setMinutes);
+  return <Panel title="Idle screen lock" note="After this much inactivity, show the clock and require sign-in to continue on this device.">
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {[1, 5, 15, 30, 60].map(n => <AppButton key={n} label={n + ' min'} height={44} fontSize={14}
+        variant={minutes === n ? 'solid' : 'outline'} onPress={() => setMinutes(n)} />)}
+    </View>
   </Panel>;
 }

@@ -4,6 +4,7 @@ import { Animated, BackHandler, Pressable, ScrollView, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '../../components/AppButton';
+import { ClockLine } from '../../components/ClockLine';
 import { FoodImage } from '../../components/FoodImage';
 import { FoodMark } from '../../components/FoodMark';
 import { Icon } from '../../components/Icon';
@@ -238,6 +239,7 @@ export default function ItemSheet() {
               </Txt>
             </View>
 
+            <ClockLine />
             {item.description ? (
               <Txt size={13} color={colors.muted} style={styles.description}>
                 {item.description}

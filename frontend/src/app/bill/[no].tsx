@@ -1,4 +1,3 @@
-import { withManagementLock } from '../../components/ManagementLock';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { BackHandler, Platform, ScrollView, View } from 'react-native';
@@ -177,8 +176,4 @@ const styles = themedStyles(() => ({
   },
 }));
 
-const ProtectedBill = withManagementLock(BillScreen);
-export default function BillRoute() {
-  const { fresh } = useLocalSearchParams<{ fresh?: string }>();
-  return fresh === '1' ? <BillScreen /> : <ProtectedBill />;
-}
+export default BillScreen;

@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, themedStyles } from '../theme';
+import { ClockLine } from './ClockLine';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './Txt';
 
@@ -36,6 +37,7 @@ export function ScreenHeader({ title, subtitle, onBack, backIcon = 'back', right
         <Txt size={18} weight="semibold" numberOfLines={1}>
           {title}
         </Txt>
+        <ClockLine />
         {subtitle ? (
           <Txt size={13} color={colors.muted} numberOfLines={1}>
             {subtitle}

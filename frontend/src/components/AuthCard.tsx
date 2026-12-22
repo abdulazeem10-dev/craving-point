@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RESTAURANT } from '../data/menu';
 import { colors, radius, shadow, themedStyles } from '../theme';
+import { ClockLine } from './ClockLine';
 import { Txt } from './Txt';
 
 /** Centred white card under the logo: signing in, a new password, and the lock screen. */
@@ -24,6 +25,7 @@ export function AuthCard({ title, text, children }: { title: string; text?: stri
             <Txt size={13} color={colors.muted}>
               {RESTAURANT.subtitle}
             </Txt>
+            <ClockLine />
           </View>
         </View>
         <View style={styles.card}>

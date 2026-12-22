@@ -1,9 +1,9 @@
-import { withManagementLock } from '../../components/ManagementLock';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { AppButton } from '../../components/AppButton';
+import { ClockLine } from '../../components/ClockLine';
 import { CancelOrderDialog, CancelOrderTab } from '../../components/CancelOrder';
 import { CustomerCard } from '../../components/CustomerCard';
 import { Icon } from '../../components/Icon';
@@ -105,6 +105,7 @@ function OrderDetailsScreen() {
                 <Txt size={24} weight="bold" tabular>
                   #{order.no}
                 </Txt>
+                <ClockLine />
                 <Txt size={13} color={colors.muted} numberOfLines={1}>
                   {order.type === 'dinein' ? `${ORDER_TYPE_LABEL.dinein} · ${orderPlace(order)}` : ORDER_TYPE_LABEL[order.type]}
                 </Txt>
@@ -314,9 +315,4 @@ const styles = themedStyles(() => ({
   },
 }));
 
-const ProtectedOrderDetails = withManagementLock(OrderDetailsScreen);
-export default function OrderRoute() {
-  const { no } = useLocalSearchParams<{ no: string }>();
-  const status = useOrderStore(s => s.orders.find(o => o.no === Number(no))?.status);
-  return status && status !== 'active' ? <ProtectedOrderDetails /> : <OrderDetailsScreen />;
-}
+export default OrderDetailsScreen;

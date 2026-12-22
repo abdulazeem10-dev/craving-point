@@ -45,6 +45,7 @@ const { toRestaurant } = require('../src/sync/convert');
 const { createBackup } = require('../src/utils/backup');
 const { receiptLogoRaster, receiptWatermarkPath, watermarkOpacity } = require('../src/print/receiptLogo');
 const { buildReport } = require('../src/utils/report');
+const { useIdleStore, checkIdle, recordActivity, resumeActivity } = require('../src/store/idleStore');
 Module._load = loadModule;
 
 const token = (claims) => 'header.' + Buffer.from(JSON.stringify({
@@ -188,4 +189,23 @@ test('management proof is sent only to its own session and can be cleared safely
   clearManagementProof('proof-one');
   await api('/staff', { token: owner });
   assert.equal(headers['X-App-Lock'], undefined);
+});
+
+
+test('idle lock cannot be bypassed by the first touch after a suspended timer', () => {
+  const now = Date.now;
+  try {
+    Date.now = () => 1_000_000;
+    useIdleStore.setState({ minutes: 1, lastActivity: 900_000, locked: false });
+    recordActivity();
+    assert.equal(useIdleStore.getState().locked, true);
+    recordActivity();
+    assert.equal(useIdleStore.getState().locked, true);
+    resumeActivity();
+    assert.equal(useIdleStore.getState().locked, false);
+    assert.equal(useIdleStore.getState().lastActivity, 1_000_000);
+    Date.now = () => 1_060_000;
+    checkIdle();
+    assert.equal(useIdleStore.getState().locked, true);
+  } finally { Date.now = now; resumeActivity(); }
 });

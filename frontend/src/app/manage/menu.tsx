@@ -1,4 +1,3 @@
-import { withManagementLock } from '../../components/ManagementLock';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
@@ -250,4 +249,4 @@ const styles = themedStyles(() => ({
   },
 }));
 
-export default withManagementLock(ManageMenuScreen);
+export default ManageMenuScreen;

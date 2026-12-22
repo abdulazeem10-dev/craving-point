@@ -207,6 +207,7 @@ const esc = (s: string) =>
 
 /** `paper` is the roll width in millimetres. Always black on white, also at night. */
 export function receiptHtml(order: Order, paper: Paper): string {
+  const printedAt = Date.now();
   const shop = useSettingsStore.getState().restaurant;
   const rows = order.lines
     .map(
@@ -275,6 +276,7 @@ export function receiptHtml(order: Order, paper: Paper): string {
   <hr />
   ${payment ? `<div class="c title">${esc(payment)}</div>` : ''}
   <div class="c small">${esc(shop.thankYou)}</div>
+  <div class="c small">Printed ${formatDate(printedAt)} · ${formatTime(printedAt)}</div>
   </div>
 </div></body></html>`;
 }

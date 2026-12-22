@@ -96,5 +96,7 @@ export function receiptText(o: Order, shop: RestaurantDetails, width: number, pl
   const paid = paymentText(o);
   if (paid) out.push(...centered(paid));
   if (shop.thankYou) out.push(...centered(shop.thankYou));
+  const printed = Date.now();
+  out.push(...centered(`Printed ${formatDate(printed)}, ${formatTime(printed)}`));
   return out;
 }

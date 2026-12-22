@@ -1,3 +1,4 @@
+import { resumeActivity } from '../store/idleStore';
 import { useAuthStore } from '../store/authStore';
 import { useOrderStore } from '../store/orderStore';
 import { startSession } from '../sync/docStore';
@@ -19,6 +20,7 @@ export async function askToken(login: string, password: string) {
 
 /** Keeps the sign-in and loads the restaurant. The screens follow on their own: see `app/_layout.tsx`. */
 export async function openSession(token: string, remember: boolean, login: string) {
+  resumeActivity();
   useOrderStore.getState().bindCart(accountKey(token));
   useAuthStore.getState().signIn(token, remember, login.trim());
   if (!isPlatformToken(token)) await startSession();

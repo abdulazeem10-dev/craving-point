@@ -1,4 +1,3 @@
-import { withManagementLock } from '../../components/ManagementLock';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, View } from 'react-native';
@@ -371,4 +370,4 @@ const styles = themedStyles(() => ({
   },
 }));
 
-export default withManagementLock(PaymentsScreen);
+export default PaymentsScreen;

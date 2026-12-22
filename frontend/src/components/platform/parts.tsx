@@ -13,6 +13,7 @@ import {
 import { initials, type PlatformSettings, type Status, type Tone } from '../../store/platformStore';
 import { colors, shadow, themedStyles } from '../../theme';
 import { PressScale } from '../AppButton';
+import { ClockLine } from '../ClockLine';
 import { Txt, type TxtProps } from '../Txt';
 import { textOn, useLook } from './look';
 
@@ -49,6 +50,7 @@ export function Page({ title, note, action, narrow, children }: PageProps) {
         <View style={[styles.head, !wide && styles.headStack]}>
           <View style={wide && styles.flex}>
             <Serif size={wide ? 30 : 24}>{title}</Serif>
+            <ClockLine />
             {note ? (
               <Txt size={15} color={colors.muted}>
                 {note}

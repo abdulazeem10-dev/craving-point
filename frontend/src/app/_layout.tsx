@@ -13,6 +13,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { accountKey, claimsOf, isPlatformToken } from '../api/client';
+import { IdleGuard } from '../components/IdleGuard';
 import { LoadingCover, PlanLock } from '../components/Covers';
 import { Toast } from '../components/Toast';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -104,6 +105,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaProvider>
         <StatusBar style={dark ? 'light' : 'dark'} />
+        <IdleGuard>
         {opened ? (
           <Stack
             // Day / night: every open screen is drawn again in the new colours, the navigation stays where it is.
@@ -113,7 +115,7 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: colors.bg },
               // Drill-in screens (Menu, tables, orders) slide: the
               // direction tells you where you are. Reduced motion: fade instead.
-              animation: reduceMotion ? 'fade' : 'slide_from_right',
+              animation: restaurant ? 'none' : reduceMotion ? 'fade' : 'slide_from_right',
             }}
           >
             <Stack.Protected guard={token == null}>
@@ -136,7 +138,7 @@ export default function RootLayout() {
                   }}
                 />
                 {/* Cart is opened after every dish added, so keep it a quick fade. */}
-                <Stack.Screen name="cart" options={{ animation: 'fade', animationDuration: 200 }} />
+                <Stack.Screen name="cart" options={{ animation: 'none' }} />
               </Stack.Protected>
               <Stack.Protected guard={accessible && serves}>
                 {/* Delivery: name, phone and address. */}
@@ -151,8 +153,7 @@ export default function RootLayout() {
                   name="bill/[no]"
                   options={{
                     gestureEnabled: false,
-                    animation: reduceMotion ? 'fade' : 'fade_from_bottom',
-                    animationDuration: 250,
+                    animation: 'none',
                   }}
                 />
               </Stack.Protected>
@@ -211,6 +212,7 @@ export default function RootLayout() {
         {ready && restaurant && (!loaded || authBlocked) ? <LoadingCover /> : null}
         <PlanLock />
         <Toast />
+        </IdleGuard>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
