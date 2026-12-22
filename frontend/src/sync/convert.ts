@@ -260,7 +260,7 @@ export function planWebsiteMenu(menu: ServerDish[]): WebsiteMenuPlan {
       sizeLabels: target.sizeLabels,
       styles: target.styles,
       hideType: target.hideType,
-      image: target.image,
+      image: was.image ?? target.image,
       favorite: was.favorite ?? target.favorite,
       soldOut: was.soldOut ?? target.soldOut,
     }, old)];

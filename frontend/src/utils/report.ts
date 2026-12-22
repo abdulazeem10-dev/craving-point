@@ -98,7 +98,8 @@ export function buildReport(all: Order[], range: DayRange, stored: StoredDays = 
     if (o.lines.length === 0 || !inRange(orderDay(o), range)) continue;
     // An old order that was not paid when its day was folded: the sale is in that day's total already, so only
     // the money counts here.
-    const counted = stored.days?.[toISODay(o.createdAt)] != null;
+    const oldDay = stored.days?.[toISODay(o.createdAt)];
+    const counted = oldDay != null && oldDay.archiveVersion !== 2;
     if (o.status === 'cancelled') {
       if (!counted) add(r.cancelled, o.total);
       continue;

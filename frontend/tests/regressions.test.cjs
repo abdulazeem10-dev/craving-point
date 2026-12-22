@@ -43,6 +43,8 @@ const { pagesFor } = require('../src/store/access');
 const { isValidPhone } = require('../src/utils/phone');
 const { toRestaurant } = require('../src/sync/convert');
 const { createBackup } = require('../src/utils/backup');
+const { receiptLogoRaster, receiptWatermarkPath, watermarkOpacity } = require('../src/print/receiptLogo');
+const { buildReport } = require('../src/utils/report');
 Module._load = loadModule;
 
 const token = (claims) => 'header.' + Buffer.from(JSON.stringify({
@@ -147,4 +149,26 @@ test('patched CSS selector and property list dependencies preserve their consume
   assert.deepEqual(plist.parse(plist.stringify(details)), details);
   const svg = { type: 'tag', name: 'svg', attribs: {}, children: [{ type: 'tag', name: 'path', attribs: { class: 'qa' }, children: [] }] };
   assert.equal(cssSelect.default('.qa', svg).length, 1);
+});
+
+test('receipt watermark uses only the monochrome logo ink at 20 percent opacity', () => {
+  assert.equal(watermarkOpacity, 0.2);
+  assert.equal(receiptLogoRaster().length, 256 * 192 / 8);
+  assert.match(receiptWatermarkPath(), /^M\d+ \d+h\d+v1h-\d+z/);
+  assert.ok(receiptWatermarkPath().length > 1000);
+});
+
+test('a day with archived sales and a retained unpaid order reports both exactly once', () => {
+  const day = new Date(2026, 10, 1).getTime();
+  const blank = { orders: 0, amount: 0 };
+  const paid = { orders: 1, amount: 100 };
+  const stored = { date: '2026-11-01', archiveVersion: 2, total: paid, paid, takeaway: paid, dinein: blank,
+    delivery: blank, cancelled: blank, notPaid: blank, payments: { Cash: 100 } };
+  const live = { no: 1, type: 'delivery', createdAt: day + 1000, status: 'closed', total: 40, amountPaid: 0, paid: false,
+    parts: [], lines: [{ billName: 'QA', qty: 1, unitPrice: 40 }] };
+  const report = buildReport([live], { from: day, to: day + 86400000 - 1 }, { days: { '2026-11-01': stored } });
+  assert.equal(report.total.amount, 140);
+  assert.equal(report.paid.amount, 100);
+  assert.equal(report.unpaid.amount, 40);
+  assert.equal(report.received.cash, 100);
 });

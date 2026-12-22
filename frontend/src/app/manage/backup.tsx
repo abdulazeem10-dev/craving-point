@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Keyboard, Platform } from 'react-native';
+import { AppState, Keyboard, Linking, Platform } from 'react-native';
 
 import { api, messageOf } from '../../api/client';
 import { AppButton } from '../../components/AppButton';
@@ -38,10 +38,93 @@ export default function BackupScreen() {
   return (
     <ManageScreen title="Backup" subtitle="Copies of everything, outside the server">
       <EmailPanel />
+      <DrivePanel />
       <FilePanel />
       {hasFolders ? <FolderPanel /> : null}
       <RestorePanel />
     </ManageScreen>
+  );
+}
+
+interface DriveStatus {
+  serverReady: boolean;
+  connected: boolean;
+  gmailReady: boolean;
+  lastSentAt: string | null;
+  lastError: string;
+}
+
+function DrivePanel() {
+  const [status, setStatus] = useState<DriveStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const [authorizationUrl, setAuthorizationUrl] = useState('');
+  const refresh = useCallback(async () => {
+    try {
+      const next = await api<DriveStatus>('/backup/drive', { token: currentToken() });
+      setStatus(next);
+      if (next.connected) setAuthorizationUrl('');
+    } catch (e) {
+      setResult({ bad: true, text: messageOf(e) });
+    }
+  }, []);
+  useEffect(() => {
+    void Promise.resolve().then(refresh);
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') void refresh(); });
+    return () => sub.remove();
+  }, [refresh]);
+
+  const connect = async () => {
+    if (busy) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      const { url } = await api<{ url: string }>('/backup/drive/connect', { method: 'POST', token: currentToken() });
+      setAuthorizationUrl(url);
+      if (Platform.OS !== 'web') await Linking.openURL(url);
+      setResult({ text: 'Authorize your Google account, then return here and refresh the connection status.' });
+    } catch (e) {
+      setResult({ bad: true, text: messageOf(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const send = async () => {
+    if (busy) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      await api('/backup/drive/send-now', { method: 'POST', token: currentToken() });
+      await refresh();
+      setResult({ text: 'Backup saved to your Google Drive.' });
+    } catch (e) {
+      setResult({ bad: true, text: messageOf(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const last = status?.lastSentAt ? Date.parse(status.lastSentAt) : 0;
+  return (
+    <Panel title="Every night to Google Drive" note="Connect once. The server saves a daily backup to your Drive, even with the app closed.">
+      {status && !status.serverReady ? <Notice bad text="Google Drive is awaiting server configuration." /> : null}
+      {status?.connected ? (
+        <Txt size={13} color={status.lastError ? colors.red : colors.muted}>
+          {last ? `Last saved ${when(last)}.` : 'Connected. No backup saved yet.'}
+          {status.lastError ? ` ${status.lastError}` : ''}
+        </Txt>
+      ) : null}
+      {status?.connected && !status.gmailReady ? <Notice bad text="Reconnect and allow Gmail sending to enable automatic email backups." /> : null}
+      {result ? <Notice {...result} /> : null}
+      {authorizationUrl ? <AppButton label="Open Google authorization" onPress={() => void Linking.openURL(authorizationUrl)} /> : null}
+      {status?.serverReady ? (
+        <>
+          <AppButton label={status.connected ? 'Reconnect Google Drive' : 'Connect Google Drive'} variant={status.connected ? 'outline' : 'solid'} onPress={() => void connect()} disabled={busy} />
+          {status.connected ? <AppButton label={busy ? 'Working…' : 'Back up to Drive now'} variant="outline" onPress={() => void send()} disabled={busy} /> : null}
+        </>
+      ) : null}
+      <AppButton label="Refresh connection status" variant="light" height={44} fontSize={14} onPress={() => void refresh()} disabled={busy} />
+      <Txt size={12} color={colors.muted}>Google authorization allows Drive backup and Gmail sending. Finished bills older than 30 days are reduced to daily sales totals after both backups succeed.</Txt>
+    </Panel>
   );
 }
 
@@ -60,16 +143,19 @@ function EmailPanel() {
 
   useEffect(() => {
     let current = true;
-    api<EmailStatus>('/backup-settings', { token: currentToken() }).then(
+    const refresh = (initial: boolean) => api<EmailStatus>('/backup-settings', { token: currentToken() }).then(
       (s) => {
         if (!current) return;
         setStatus(s);
-        setEmail(s.email);
+        if (initial) setEmail(s.email);
       },
       (e) => current && setResult({ bad: true, text: messageOf(e) }),
     );
+    void refresh(true);
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') void refresh(false); });
     return () => {
       current = false;
+      sub.remove();
     };
   }, []);
 
@@ -110,7 +196,7 @@ function EmailPanel() {
   return (
     <Panel title="Every night by email" note="The server emails a full backup. It works with all phones switched off.">
       {status && !status.serverReady ? (
-        <Notice bad text="The server cannot send email yet: its email settings are missing. Until then, save backup files yourself." />
+        <Notice bad text="Connect Google Drive and allow Gmail sending below to enable automatic email backups." />
       ) : null}
       <TextField
         label="Send it to"
@@ -253,12 +339,17 @@ function RestorePanel() {
 
   const lost = found ? ordersLost(found) : 0;
   return (
-    <Panel title="Restore" note="Puts everything back as it was in a backup file, on every device.">
+    <Panel title="Restore" note="Choose the latest Drive backup or download the JSON attachment from your Gmail and select it here.">
       <AppButton
         label="Choose a backup file"
         variant="outline"
         onPress={() => void read(pickTextFile)}
         left={<Icon name="upload" size={20} color={colors.red} />}
+      />
+      <AppButton
+        label="Restore latest Google Drive backup"
+        variant="outline"
+        onPress={() => void read(async () => JSON.stringify(await api('/backup/drive/latest', { token: currentToken() })))}
       />
       {result ? <Notice {...result} /> : null}
       {undoAt ? (

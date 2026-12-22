@@ -51,12 +51,12 @@ To use a real food photo, put it in `assets/food/` and add `image: require('../.
 
 ## Where data is kept
 
-Orders, cash entries, menu changes and settings are saved on the device (or in the browser) only. Two devices do not share them. Settings → Backup saves everything to a file and restores it.
+Orders, cash entries, menu changes and settings are saved on the device and synchronized with the restaurant API. Owner Backup settings support daily Google Drive and Gmail copies, restoring the latest Drive backup, and importing a downloaded JSON attachment.
 
 ## Deploy
 
 - **Website:** import the repository in Vercel. `vercel.json` has the build settings.
-- **Android app:** GitHub → Actions → Build and release Android APK → Run workflow. Set the repository Actions secret `EXPO_TOKEN` to your Expo access token. The workflow uses the default Expo account associated with the token. For a particular organization, enter the Expo account slug when starting the run or set the repository variable `EXPO_ACCOUNT` (or `EXPO_PROJECT_ID` for an existing project). The workflow builds and verifies a signed APK with EAS, uploads it to the run's artifacts, and publishes it under GitHub Releases.
+- **Android app:** The standalone frontend release repository automatically runs Build and release Android APK on every push to main. Set its repository Actions secret `EXPO_TOKEN` to the Expo access token. The workflow builds and verifies a signed APK with EAS, uploads it to the run's artifacts, publishes the GitHub Release, and adds a direct APK download link to the run summary. A manual run is also available.
 
   Before the first CI build, make sure the linked Expo project has an Android signing keystore for `com.alfarooq.counter`. If it has no credentials, run `npx eas-cli@28.5.0 credentials:configure-build --platform android --profile apk` from `frontend/` while logged into the same Expo account. Reuse the same signing key for updates to installed copies.
 

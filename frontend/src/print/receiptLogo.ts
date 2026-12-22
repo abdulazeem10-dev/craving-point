@@ -1,44 +1,5 @@
 // Precomputed from assets/receipt-logo.png: 256 × 192 monochrome pixels.
-// The PNG is inlined for offline HTML/PDF printing; the bitmap is packed MSB first for ESC/POS.
-const PNG_BASE64 = [
-  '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',
-  'QmCC',
-].join('');
-
+// Packed monochrome pixels for the transparent SVG watermark and thermal receipt raster.
 const RASTER_BASE64 = [
   'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
   'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
@@ -124,18 +85,32 @@ const RASTER_BASE64 = [
   'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
 ].join('');
 
-export const logoUri = `data:image/png;base64,${PNG_BASE64}`;
 export const logoWidth = 256;
 export const logoHeight = 192;
+export const watermarkOpacity = 0.2;
 
 /** Use this brand only on bills belonging to Craving Point. */
 export const hasReceiptLogo = (name: string): boolean => /\bcraving\s*point\b/i.test(name);
 
-/** ESC/POS raster image, normal size; the printer is already at the start of a centred line. */
-export function receiptLogoBytes(): number[] {
-  const rowBytes = logoWidth / 8;
-  return [
-    0x1d, 0x76, 0x30, 0, rowBytes & 0xff, rowBytes >> 8, logoHeight & 0xff, logoHeight >> 8,
-    ...Array.from(globalThis.atob(RASTER_BASE64), (byte) => byte.charCodeAt(0)),
-  ];
+// Draw only the dark ink, so the watermark has no white rectangle in either theme.
+let watermarkPath: string | undefined;
+export function receiptWatermarkPath(): string {
+  if (watermarkPath) return watermarkPath;
+  const bytes = globalThis.atob(RASTER_BASE64);
+  const ink = (x: number, y: number) => (bytes.charCodeAt(y * (logoWidth / 8) + (x >> 3)) & (0x80 >> (x % 8))) !== 0;
+  const segments: string[] = [];
+  for (let y = 0; y < logoHeight; y++) {
+    let x = 0;
+    while (x < logoWidth) {
+      if (!ink(x, y)) { x++; continue; }
+      const start = x++;
+      while (x < logoWidth && ink(x, y)) x++;
+      const length = x - start;
+      segments.push(`M${start} ${y}h${length}v1h-${length}z`);
+    }
+  }
+  watermarkPath = segments.join('');
+  return watermarkPath;
 }
+
+export const receiptLogoRaster = () => Uint8Array.from(globalThis.atob(RASTER_BASE64), byte => byte.charCodeAt(0));

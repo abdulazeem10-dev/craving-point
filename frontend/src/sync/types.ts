@@ -170,6 +170,8 @@ export interface Bucket {
 
 /** One finished day the server has folded into totals. Its orders are no longer stored one by one. */
 export interface DaySummary {
+  /** v2 totals contain only the individual orders already archived. */
+  archiveVersion?: number;
   date: string;
   dinein: Bucket;
   takeaway: Bucket;

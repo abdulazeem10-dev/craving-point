@@ -1,10 +1,10 @@
-import { Image, View } from 'react-native';
+import { View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
 import type { RestaurantDetails } from '../data/menu';
 import { lineName, paymentText } from '../print/receiptText';
 import type { Paper } from '../print/printerStore';
-import { hasReceiptLogo, logoUri } from '../print/receiptLogo';
+import { hasReceiptLogo, logoHeight, logoWidth, receiptWatermarkPath, watermarkOpacity } from '../print/receiptLogo';
 import { ORDER_TYPE_LABEL, lineTotal, type Order } from '../store/orderStore';
 import { useRestaurant, useSettingsStore } from '../store/settingsStore';
 import { colors, themedStyles } from '../theme';
@@ -46,11 +46,16 @@ export function Receipt({ order, width, details }: { order: Order; width: number
   const saved = useRestaurant();
   const shop = details ?? saved;
   const payment = paymentText(order);
+  const markHeight = Math.max(120, (width - 40) * 0.85 * logoHeight / logoWidth);
   return (
     <View style={{ width }}>
       <View style={styles.paper} accessibilityLabel={`Bill for order ${order.no}`}>
         {hasReceiptLogo(shop.name) ? (
-          <Image source={require('../../assets/receipt-logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="Craving Point logo" />
+          <View pointerEvents="none" accessible={false} style={[styles.watermark, { height: markHeight }]}>
+            <Svg width="85%" height={markHeight} viewBox={`0 0 ${logoWidth} ${logoHeight}`}>
+              <Path d={receiptWatermarkPath()} fill={colors.ink} opacity={watermarkOpacity} />
+            </Svg>
+          </View>
         ) : null}
         <Txt size={24} weight="bold" align="center" style={styles.brand}>
           {shop.name.toUpperCase()}
@@ -232,9 +237,10 @@ export function receiptHtml(order: Order, paper: Paper): string {
 <style>
   @page { margin: 3mm; }
   body { font-family: -apple-system, Roboto, 'Segoe UI', Arial, sans-serif; color: #1E1E1E; margin: 0; }
-  .slip { width: ${paper - 6}mm; margin: 0 auto; }
+  .slip { width: ${paper - 6}mm; margin: 0 auto; position: relative; }
+  .content { position: relative; z-index: 1; }
   .c { text-align: center; }
-  .logo { display: block; width: 32mm; max-width: 90%; height: auto; margin: 0 auto 2mm; }
+  .watermark { position: absolute; width: 85%; height: auto; left: 50%; bottom: 8mm; transform: translateX(-50%); z-index: 0; pointer-events: none; }
   .brand { font-size: 20px; font-weight: 700; letter-spacing: 1px; }
   .small { font-size: 11px; color: #555; }
   .title { font-size: 12px; font-weight: 600; letter-spacing: 1px; margin-top: 2px; }
@@ -253,7 +259,8 @@ export function receiptHtml(order: Order, paper: Paper): string {
   .cust { font-size: 14px; font-weight: 600; }
   .addr { font-size: 13px; white-space: pre-wrap; }
 </style></head><body><div class="slip">
-  ${hasReceiptLogo(shop.name) ? `<img class="logo" src="${logoUri}" alt="Craving Point logo" />` : ''}
+  ${hasReceiptLogo(shop.name) ? `<svg class="watermark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${logoWidth} ${logoHeight}"><path d="${receiptWatermarkPath()}" fill="#000" opacity="${watermarkOpacity}"/></svg>` : ''}
+  <div class="content">
   <div class="c brand">${esc(shop.name.toUpperCase())}</div>
   <div class="c sub">${esc(shop.subtitle.toUpperCase())}</div>
   ${opt(shop.addressLine)}${opt(shop.phone, 'Ph: ')}${shop.billTitle ? `<div class="c title">${esc(shop.billTitle)}</div>` : ''}${opt(shop.gstNo, 'GST No: ')}
@@ -268,6 +275,7 @@ export function receiptHtml(order: Order, paper: Paper): string {
   <hr />
   ${payment ? `<div class="c title">${esc(payment)}</div>` : ''}
   <div class="c small">${esc(shop.thankYou)}</div>
+  </div>
 </div></body></html>`;
 }
 
@@ -283,11 +291,13 @@ const styles = themedStyles(() => ({
   zigzag: {
     marginTop: -0.5,
   },
-  logo: {
-    width: 160,
-    height: 120,
-    alignSelf: 'center',
-    marginBottom: 6,
+  watermark: {
+    position: 'absolute',
+    bottom: 40,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   brand: {
     letterSpacing: 1.5,

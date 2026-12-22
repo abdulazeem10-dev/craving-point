@@ -9,12 +9,19 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
 import android.os.Build
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.IOException
+import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 // Classic Bluetooth (SPP) printing for thermal receipt printers.
@@ -51,22 +58,11 @@ class BtPrinterModule : Module() {
     }
 
     AsyncFunction("print") { address: String, data: ByteArray ->
-      val bt = requireReady()
-      synchronized(lock) {
-        try {
-          write(bt, address, data)
-        } catch (first: IOException) {
-          // the printer was switched off/on or went out of range since the last bill: reconnect once
-          closeSocket()
-          try {
-            write(bt, address, data)
-          } catch (e: IOException) {
-            closeSocket()
-            throw PrinterException("ERR_PRINT", "Could not print. Check the printer is on and near the phone. (${e.message})", e)
-          }
-        }
-      }
-      true
+      printBytes(address, data)
+    }
+
+    AsyncFunction("printWatermarkedBill") { address: String, title: String, lines: List<String>, logo: ByteArray, width: Int ->
+      printBytes(address, renderWatermarkedBill(title, lines, logo, width))
     }
 
     AsyncFunction("disconnect") {
@@ -77,6 +73,93 @@ class BtPrinterModule : Module() {
     OnDestroy {
       synchronized(lock) { closeSocket() }
     }
+  }
+
+  private fun printBytes(address: String, data: ByteArray): Boolean {
+    val bt = requireReady()
+    synchronized(lock) {
+      try {
+        write(bt, address, data)
+      } catch (first: IOException) {
+        closeSocket()
+        try {
+          write(bt, address, data)
+        } catch (e: IOException) {
+          closeSocket()
+          throw PrinterException("ERR_PRINT", "Could not print. Check the printer is on and near the phone. (${e.message})", e)
+        }
+      }
+    }
+    return true
+  }
+
+  // ESC/POS cannot layer text over an image. Render the slip first and send its
+  // monochrome raster, using ordered dithering for the 20% watermark.
+  private fun renderWatermarkedBill(title: String, lines: List<String>, logo: ByteArray, width: Int): ByteArray {
+    require(width == 384 || width == 576)
+    require(logo.size == 256 * 192 / 8)
+    val lineHeight = 24
+    val headerHeight = 42
+    val height = headerHeight + lines.size * lineHeight + 12
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(Color.WHITE)
+    val mark = Bitmap.createBitmap(256, 192, Bitmap.Config.ARGB_8888)
+    val markPixels = IntArray(256 * 192) { i ->
+      val ink = (logo[i / 8].toInt() and (0x80 shr (i % 8))) != 0
+      if (ink) Color.argb(51, 0, 0, 0) else Color.TRANSPARENT
+    }
+    mark.setPixels(markPixels, 0, 256, 0, 0, 256, 192)
+    val markWidth = width * 4 / 5
+    val markHeight = markWidth * 192 / 256
+    val totalLine = lines.indexOfFirst { it.startsWith("TOTAL") }
+    val centerY = if (totalLine >= 0) headerHeight + totalLine * lineHeight else height / 2
+    val top = (centerY - markHeight / 2).coerceIn(0, (height - markHeight).coerceAtLeast(0))
+    canvas.drawBitmap(mark, null, Rect((width - markWidth) / 2, top, (width + markWidth) / 2, top + markHeight), Paint(Paint.FILTER_BITMAP_FLAG))
+    mark.recycle()
+
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.BLACK
+      typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+      textSize = 30f
+      textAlign = Paint.Align.CENTER
+    }
+    val titleWidth = paint.measureText(title)
+    if (titleWidth > width - 8) paint.textSize *= (width - 8) / titleWidth
+    canvas.drawText(title, width / 2f, 30f, paint)
+    paint.textAlign = Paint.Align.LEFT
+    paint.textSize = 19f
+    lines.forEachIndexed { index, line ->
+      paint.typeface = Typeface.create(Typeface.MONOSPACE, if (line.startsWith("TOTAL")) Typeface.BOLD else Typeface.NORMAL)
+      val textWidth = paint.measureText(line)
+      paint.textScaleX = if (textWidth > width - 8) (width - 8) / textWidth else 1f
+      canvas.drawText(line, 4f, (headerHeight + index * lineHeight + 19).toFloat(), paint)
+      paint.textScaleX = 1f
+    }
+
+    val dither = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
+    val output = ByteArrayOutputStream()
+    output.write(byteArrayOf(0x1b, 0x40, 0x1b, 0x61, 0))
+    val bytesPerRow = width / 8
+    val row = IntArray(width)
+    for (start in 0 until height step 192) {
+      val rows = minOf(192, height - start)
+      output.write(byteArrayOf(0x1d, 0x76, 0x30, 0, bytesPerRow.toByte(), 0, rows.toByte(), 0))
+      for (y in start until start + rows) {
+        bitmap.getPixels(row, 0, width, 0, y, width, 1)
+        for (x in 0 until width step 8) {
+          var packed = 0
+          for (bit in 0 until 8) {
+            val dark = 255 - Color.red(row[x + bit])
+            if (dark > (dither[(y % 4) * 4 + (x + bit) % 4] * 16 + 8)) packed = packed or (0x80 shr bit)
+          }
+          output.write(packed)
+        }
+      }
+    }
+    bitmap.recycle()
+    output.write(byteArrayOf(0x1b, 0x64, 4, 0x1d, 0x56, 0x42, 0))
+    return output.toByteArray()
   }
 
   private fun requireReady(): BluetoothAdapter {

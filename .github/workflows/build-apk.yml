@@ -47,6 +47,7 @@ jobs:
         run: |
           npm run typecheck
           npm run lint
+          npm test
 
       - name: Link or create the Expo project
         env:
@@ -116,4 +117,11 @@ jobs:
             --title "Craving Point POS v${app_version} APK" \
             --notes-file "$notes_file"
           release_url="$(gh release view "$tag" --json url --jq .url)"
-          echo "APK release: $release_url" >> "$GITHUB_STEP_SUMMARY"
+          apk_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${tag}/$(basename "$APK_PATH")"
+          {
+            echo '## Download Android APK'
+            echo
+            echo "**[Download Craving Point POS APK]($apk_url)**"
+            echo
+            echo "[View GitHub Release]($release_url)"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -4,7 +4,7 @@ import { Linking, PermissionsAndroid, Platform, type Permission } from 'react-na
 import type { RestaurantDetails } from '../data/menu';
 import type { Order } from '../store/orderStore';
 import type { Paper } from './printerStore';
-import { hasReceiptLogo, receiptLogoBytes } from './receiptLogo';
+import { hasReceiptLogo, receiptLogoRaster } from './receiptLogo';
 import { printable, receiptText } from './receiptText';
 
 /* ------------------------------------------------------------------
@@ -23,6 +23,7 @@ interface NativePrinter {
   isEnabled(): boolean;
   getPairedPrinters(): Promise<PairedDevice[]>;
   print(address: string, data: Uint8Array): Promise<boolean>;
+  printWatermarkedBill(address: string, title: string, lines: string[], logo: Uint8Array, width: number): Promise<boolean>;
 }
 
 const native = Platform.OS === 'android' ? requireOptionalNativeModule<NativePrinter>('AlfarooqBtPrinter') : null;
@@ -84,7 +85,6 @@ export function billBytes(order: Order, shop: RestaurantDetails, paper: Paper): 
   return toBytes([
     RESET,
     CENTER,
-    ...(hasReceiptLogo(shop.name) ? [receiptLogoBytes(), CENTER] : []),
     BIG,
     BOLD,
     `${shop.name}\n`,
@@ -101,8 +101,14 @@ async function send(address: string, data: Uint8Array) {
   await native.print(address, data);
 }
 
-export const printBillOn = (address: string, order: Order, shop: RestaurantDetails, paper: Paper) =>
-  send(address, billBytes(order, shop, paper));
+export async function printBillOn(address: string, order: Order, shop: RestaurantDetails, paper: Paper) {
+  if (native && hasReceiptLogo(shop.name) && typeof native.printWatermarkedBill === 'function') {
+    const lines = receiptText(order, { ...shop, name: '' }, charsOn(paper), true).slice(1);
+    await native.printWatermarkedBill(address, printable(shop.name), lines, receiptLogoRaster(), paper === 80 ? 576 : 384);
+    return;
+  }
+  return send(address, billBytes(order, shop, paper));
+}
 
 export function printTest(address: string, paper: Paper) {
   const width = charsOn(paper);
@@ -111,8 +117,6 @@ export function printTest(address: string, paper: Paper) {
     address,
     toBytes([
       RESET,
-      CENTER,
-      receiptLogoBytes(),
       CENTER,
       BOLD,
       'CRAVING POINT POS\n',
