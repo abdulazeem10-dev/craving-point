@@ -47,6 +47,7 @@
       "bundler": "metro"
     },
     "plugins": [
+      "./plugins/withReleaseSigning",
       "expo-router",
       "expo-status-bar",
       "expo-font",

@@ -12,6 +12,9 @@ dist/
 *.mp4
 *.mov
 local.properties
+*.jks
+*.keystore
+credentials.json
 mobile/android/
 mobile/ios/
 .expo/

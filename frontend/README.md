@@ -56,9 +56,13 @@ Orders, cash entries, menu changes and settings are saved on the device and sync
 ## Deploy
 
 - **Website:** import the repository in Vercel. `vercel.json` has the build settings.
-- **Android app:** The standalone frontend release repository automatically runs Build and release Android APK on every push to main. Set its repository Actions secret `EXPO_TOKEN` to the Expo access token. The workflow builds and verifies a signed APK with EAS, uploads it to the run's artifacts, publishes the GitHub Release, and adds a direct APK download link to the run summary. A manual run is also available.
+- **Android app:** Build and release Android APK runs on every push to `main` and can also be started manually. GitHub Actions generates the Android project, builds with Gradle, verifies the signature, and publishes the APK to GitHub Releases with a download link. Expo cloud builds and `EXPO_TOKEN` are no longer needed.
 
-  Before the first CI build, make sure the linked Expo project has an Android signing keystore for `com.alfarooq.counter`. If it has no credentials, run `npx eas-cli@28.5.0 credentials:configure-build --platform android --profile apk` from `frontend/` while logged into the same Expo account. Reuse the same signing key for updates to installed copies.
+  Before the first release, configure signing in the frontend repository under **Settings → Secrets and variables → Actions**. To preserve updates for existing installations of `com.alfarooq.counter`, download the **same** keystore used by the existing Expo APK. In the frontend directory run `npx eas-cli@28.5.0 credentials`, select Android and the APK profile, then select **Credentials.json: Upload/Download credentials between EAS servers and your local json** → **Download credentials from EAS to credentials.json**. Keep the downloaded files private and outside version control.
+
+  Add Actions secrets `ANDROID_KEYSTORE_BASE64` (base64 of the keystore file), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` using the values in the downloaded `credentials.json`. On PowerShell, copy the encoded file to your clipboard with `[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\path\to\keystore.jks')) | Set-Clipboard`. Paste it directly into the secret field. Never commit or share the keystore or passwords.
+
+  Optionally set repository variable `ANDROID_SIGNING_CERT_SHA256` to the expected certificate fingerprint to reject an unexpected signing key. `ANDROID_VERSION_CODE_BASE` defaults to `18`; set it to at least the highest version code already distributed. Each workflow run adds its run number to this base. Keep the base stable once GitHub releases begin.
 
 ## Checks
 
