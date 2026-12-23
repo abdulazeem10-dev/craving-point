@@ -6,7 +6,7 @@ import { usePos } from '../../pos/store';
 import { usePosTheme } from '../../pos/theme';
 import { Screen, Header, Card, PrimaryButton, SecondaryButton } from '../../pos/ui';
 import {
-  type AutoBackupStatus, getAutoBackup, sendAutoBackupNow, setAutoBackupEmail,
+  type AutoBackupStatus, getAutoBackup, sendAutoBackupNow, setAutoBackupEmail, setAutoBackupTime, backupAllNow,
   chooseBackupFolder, clearSafetyCopy, compareWithCurrent, folderSupported, getSafetyCopy, saveSafetyCopy, forgetBackupFolder, getBackupEmail, getBackupFolder, getLastBackup,
   isDailyBackupDue, pickBackup, readBackupFile, saveBackupToFolder, setBackupEmail, shareBackup, shareOrdersCsv,
   type PickedBackup,
@@ -30,6 +30,7 @@ export default function BackupScreen() {
   const [editingEmail, setEditingEmail] = useState(false);
   const [safety, setSafety] = useState<{ at: Date; uri: string } | null>(null);
   const [auto, setAuto] = useState<AutoBackupStatus | null | 'error'>(null);
+  const [backupTime, setBackupTime] = useState('02:00');
   const token = useAuthStore((s) => s.token);
   const loaded = usePos((s) => s.loaded);
   const router = useRouter();
@@ -45,6 +46,7 @@ export default function BackupScreen() {
       const local = await getBackupEmail();
       if (!s.email && local) s = await setAutoBackupEmail(local).catch(() => s);
       setAuto(s);
+      setBackupTime(s.backupTime || '02:00');
     }, () => setAuto('error'));
   }, []);
   useEffect(refresh, [refresh, token]);
@@ -140,6 +142,23 @@ export default function BackupScreen() {
     <Screen>
       <Header title="Backup" subtitle="Your data is saved on this phone and in your restaurant account. A daily Gmail backup keeps an extra copy." />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}>
+        <Card>
+          <Text style={{ fontFamily: Fonts.bold, fontSize: 15, color: C.ink, marginBottom: 6 }}>Backup schedule</Text>
+          <Text style={[p, { marginBottom: 8 }]}>Daily backup time in India Standard Time (IST). Enter HH:MM in 24-hour format.</Text>
+          <TextInput value={backupTime} onChangeText={setBackupTime} maxLength={5} autoCapitalize="none" autoCorrect={false}
+            placeholder="02:00" placeholderTextColor={C.muted}
+            style={{ borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontFamily: Fonts.regular, fontSize: 15, color: C.ink, backgroundColor: C.bg, marginBottom: 10 }} />
+          <PrimaryButton label="Save backup time" disabled={busy || !auto || auto === 'error'} onPress={() => run(async () => {
+            if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(backupTime.trim())) throw Error('Enter a time like 02:00 or 18:30.');
+            const s = await setAutoBackupTime(backupTime.trim()); setAuto(s); setBackupTime(s.backupTime);
+          }, 'Daily backup time saved')} />
+          <SecondaryButton label="Back up now" disabled={busy || !auto || auto === 'error'} style={{ marginTop: 8 }} onPress={() => run(async () => {
+            const { results } = await backupAllNow();
+            const failures = Object.entries(results).filter(([, r]) => !r.ok);
+            if (failures.length) throw Error(failures.map(([name, r]) => `${name}: ${r.error || 'failed'}`).join(' · '));
+            showToast('Backup saved to configured destinations');
+          })} />
+        </Card>
         <Card style={due ? { borderColor: C.red, backgroundColor: C.redSoft } : undefined}>
           <Text style={{ fontFamily: Fonts.bold, fontSize: 15, color: due ? C.red : C.ink }}>{due ? "Today's backup is due" : 'Backed up today'}</Text>
           <Text style={[p, { marginTop: 4 }]}>Last saved: {when(last)}</Text>

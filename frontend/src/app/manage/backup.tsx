@@ -38,6 +38,7 @@ const when = (ms: number) => `${formatDate(ms)}, ${formatTime(ms)}`;
 function BackupScreen() {
   return (
     <ManageScreen title="Backup" subtitle="Copies of everything, outside the server">
+      <SchedulePanel />
       <EmailPanel />
       <DrivePanel />
       <FilePanel />
@@ -134,6 +135,47 @@ interface EmailStatus {
   serverReady: boolean;
   lastSentAt: string | null;
   lastError: string;
+  backupTime: string;
+}
+
+function SchedulePanel() {
+  const [time, setTime] = useState('02:00');
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  useEffect(() => {
+    let active = true;
+    api<EmailStatus>('/backup-settings', { token: currentToken() }).then(s => {
+      if (active) { setTime(s.backupTime || '02:00'); setReady(true); }
+    }, e => { if (active) setResult({ bad: true, text: messageOf(e) }); });
+    return () => { active = false; };
+  }, []);
+  const save = async () => {
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) {
+      setResult({ bad: true, text: 'Enter a time like 02:00 or 18:30.' }); return;
+    }
+    setBusy(true); setResult(null);
+    try {
+      const s = await api<EmailStatus>('/backup-settings', { method: 'PUT', token: currentToken(), body: { backupTime: time.trim() } });
+      setTime(s.backupTime); setResult({ text: 'Daily backup time saved.' });
+    } catch (e) { setResult({ bad: true, text: messageOf(e) }); }
+    finally { setBusy(false); }
+  };
+  const now = async () => {
+    setBusy(true); setResult(null);
+    try {
+      const { results } = await api<{ results: Record<string, { ok: boolean; error?: string }> }>('/backup/now', { method: 'POST', token: currentToken() });
+      const entries = Object.entries(results);
+      setResult({ bad: entries.some(([, r]) => !r.ok), text: entries.map(([name, r]) => `${name === 'drive' ? 'Google Drive' : 'Email'}: ${r.ok ? 'saved' : r.error || 'failed'}`).join(' · ') });
+    } catch (e) { setResult({ bad: true, text: messageOf(e) }); }
+    finally { setBusy(false); }
+  };
+  return <Panel title="Backup schedule" note="Choose a daily time in India Standard Time (IST). Use 24-hour format.">
+    <TextField label="Daily backup time (HH:MM)" value={time} onChangeText={setTime} placeholder="02:00" autoCapitalize="none" maxLength={5} />
+    {result ? <Notice {...result} /> : null}
+    <AppButton label={busy ? 'Working…' : 'Save backup time'} onPress={() => void save()} disabled={!ready || busy} />
+    <AppButton label="Back up now" variant="outline" onPress={() => void now()} disabled={busy} />
+  </Panel>;
 }
 
 function EmailPanel() {

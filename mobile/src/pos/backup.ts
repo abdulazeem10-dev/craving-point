@@ -292,7 +292,7 @@ export async function clearSafetyCopy() {
 
 // ---------- automatic daily backup (the server emails it every night) ----------
 
-export type AutoBackupStatus = { email: string; serverReady: boolean; lastSentAt: string | null; lastBytes: number; lastError: string };
+export type AutoBackupStatus = { email: string; backupTime: string; serverReady: boolean; lastSentAt: string | null; lastBytes: number; lastError: string };
 const authToken = () => useAuthStore.getState().token;
 
 export function getAutoBackup(): Promise<AutoBackupStatus> {
@@ -301,6 +301,14 @@ export function getAutoBackup(): Promise<AutoBackupStatus> {
 
 export function setAutoBackupEmail(email: string): Promise<AutoBackupStatus> {
   return apiRequest<AutoBackupStatus>('/backup-settings', { method: 'PUT', body: JSON.stringify({ email: String(email || '').trim().toLowerCase() }) }, authToken());
+}
+
+export function setAutoBackupTime(backupTime: string): Promise<AutoBackupStatus> {
+  return apiRequest<AutoBackupStatus>('/backup-settings', { method: 'PUT', body: JSON.stringify({ backupTime }) }, authToken());
+}
+
+export function backupAllNow(): Promise<{ results: Record<string, { ok: boolean; error?: string }> }> {
+  return apiRequest('/backup/now', { method: 'POST' }, authToken());
 }
 
 export function sendAutoBackupNow(): Promise<{ to: string; sentAt: string }> {
