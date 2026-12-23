@@ -17,11 +17,12 @@ interface Props {
   title: string;
   subtitle?: string;
   fallback?: Fallback;
+  maxWidth?: number;
   children: ReactNode;
 }
 
 /** Frame of the pages behind the Home menu button: header, then a scrolling column of panels. */
-export function ManageScreen({ title, subtitle, fallback, children }: Props) {
+export function ManageScreen({ title, subtitle, fallback, maxWidth, children }: Props) {
   const insets = useSafeAreaInsets();
   const { gutter, maxContent } = useLayout();
   return (
@@ -32,7 +33,7 @@ export function ManageScreen({ title, subtitle, fallback, children }: Props) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.content,
-            { paddingHorizontal: gutter, maxWidth: maxContent, paddingBottom: insets.bottom + 32 },
+            { paddingHorizontal: gutter, maxWidth: maxWidth ?? maxContent, paddingBottom: insets.bottom + 32 },
           ]}
         >
           {children}

@@ -292,7 +292,7 @@ export async function clearSafetyCopy() {
 
 // ---------- automatic daily backup (the server emails it every night) ----------
 
-export type AutoBackupStatus = { email: string; backupTime: string; serverReady: boolean; lastSentAt: string | null; lastBytes: number; lastError: string };
+export type AutoBackupStatus = { email: string; backupTime: string; serverReady: boolean; lastSentAt: string | null; lastBytes: number; lastError: string; lastScheduledEmailAt?: string | null; lastScheduledDriveAt?: string | null; lastCronPingAt?: string | null };
 const authToken = () => useAuthStore.getState().token;
 
 export function getAutoBackup(): Promise<AutoBackupStatus> {

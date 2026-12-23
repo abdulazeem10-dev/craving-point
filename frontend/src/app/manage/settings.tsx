@@ -31,14 +31,22 @@ interface Result {
 
 /** Bill details, number of tables, the AC charge and the owner's password. */
 function SettingsScreen() {
+  const { width } = useWindowDimensions();
+  const wide = width >= 1050;
   return (
-    <ManageScreen title="Settings" subtitle="Bill, tables and password">
-      <ManagementPinPanel />
-      <BillDetails />
-      <Tables />
-      <AcChargePanel />
-      <PasswordPanel />
-      <IdlePanel />
+    <ManageScreen title="Settings" subtitle="Bill, tables and password" maxWidth={wide ? 1120 : undefined}>
+      <View style={{ flexDirection: wide ? 'row' : 'column', gap: 14, alignItems: wide ? 'flex-start' : 'stretch' }}>
+        <View style={{ flex: wide ? 1 : undefined, gap: 14, minWidth: 0 }}>
+          <ManagementPinPanel />
+          <BillDetails />
+        </View>
+        <View style={{ flex: wide ? 1 : undefined, gap: 14, minWidth: 0 }}>
+          <Tables />
+          <AcChargePanel />
+          <PasswordPanel />
+          <IdlePanel />
+        </View>
+      </View>
     </ManageScreen>
   );
 }

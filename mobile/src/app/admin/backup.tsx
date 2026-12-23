@@ -158,6 +158,11 @@ export default function BackupScreen() {
             if (failures.length) throw Error(failures.map(([name, r]) => `${name}: ${r.error || 'failed'}`).join(' · '));
             showToast('Backup saved to configured destinations');
           })} />
+          {auto && auto !== 'error' ? <View style={{ marginTop: 10, gap: 4 }}>
+            <Text style={p}>Last automatic Drive backup · {auto.lastScheduledDriveAt ? when(new Date(auto.lastScheduledDriveAt)) : 'Not recorded yet'}</Text>
+            <Text style={p}>Last automatic email · {auto.lastScheduledEmailAt ? when(new Date(auto.lastScheduledEmailAt)) : 'Not recorded yet'}</Text>
+            <Text style={p}>External backup trigger · {auto.lastCronPingAt ? when(new Date(auto.lastCronPingAt)) : 'Not recorded yet'}</Text>
+          </View> : null}
         </Card>
         <Card style={due ? { borderColor: C.red, backgroundColor: C.redSoft } : undefined}>
           <Text style={{ fontFamily: Fonts.bold, fontSize: 15, color: due ? C.red : C.ink }}>{due ? "Today's backup is due" : 'Backed up today'}</Text>

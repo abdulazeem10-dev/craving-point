@@ -7,6 +7,7 @@ import { CartBar } from '../components/CartBar';
 import { CategoryRail } from '../components/CategoryRail';
 import { Icon, orderTypeIcon } from '../components/Icon';
 import { ItemCard } from '../components/ItemCard';
+import { Segmented } from '../components/Segmented';
 import { TextField } from '../components/manage/TextField';
 import { Txt } from '../components/Txt';
 import { categoriesOf, matchesSearch, type Category, type CategoryId, type MenuItem } from '../data/menu';
@@ -52,6 +53,7 @@ export default function MenuScreen() {
   const allItems = useMenuItems();
   const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState('');
+  const [view, setView] = useState<'grid' | 'list'>('grid');
 
   const tableOrder = target.kind === 'order' ? orders.find((o) => o.no === target.no) : undefined;
   const lines = target.kind === 'cart' ? cart : (tableOrder?.lines ?? NO_LINES);
@@ -91,10 +93,12 @@ export default function MenuScreen() {
   const activeRef = useRef(active);
   const listRef = useRef<FlatList<MenuRow>>(null);
   const lockUntil = useRef(0);
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
+  const desktop = isTablet && width >= 1000;
+  const tileView = isTablet && (!desktop || view === 'grid');
   const headerHeight = Math.ceil(44 * Math.max(1, fontScale));
-  const rowHeight = Math.ceil((isTablet ? 280 : 120) * Math.max(1, fontScale));
-  const columns = isTablet ? 2 : 1;
+  const rowHeight = Math.ceil((tileView ? 280 : 120) * Math.max(1, fontScale));
+  const columns = tileView ? (width >= 1200 ? 3 : 2) : 1;
   const { rows, offsets, headers, categoryOffsets } = useMemo(() => {
     const rows: MenuRow[] = [];
     const offsets: number[] = [];
@@ -213,7 +217,7 @@ export default function MenuScreen() {
             </Txt>
           </Pressable>
         ) : null}
-        <Pressable
+        {!desktop ? <Pressable
           onPress={() => (searching ? closeSearch() : setSearching(true))}
           accessibilityRole="button"
           accessibilityLabel={searching ? 'Close search' : 'Search the menu'}
@@ -221,10 +225,22 @@ export default function MenuScreen() {
           style={({ pressed }) => [styles.back, pressed && { backgroundColor: colors.redTint }]}
         >
           <Icon name={searching ? 'close' : 'search'} size={22} />
-        </Pressable>
+        </Pressable> : null}
       </View>
 
-      {searching ? (
+      {desktop ? (
+        <View style={styles.desktopTools}>
+          <TextField label="Search the menu" hideLabel icon="search" value={search} autoCorrect={false}
+            placeholder="Search dish name or quick code" style={styles.desktopSearch}
+            onChangeText={(t) => { setSearch(t); listRef.current?.scrollToOffset({ offset: 0, animated: false }); }} />
+          {search ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" style={styles.back}
+            onPress={() => { setSearch(''); listRef.current?.scrollToOffset({ offset: 0, animated: false }); }}>
+            <Icon name="close" size={22} />
+          </Pressable> : null}
+          <Segmented accessibilityLabel="Menu layout" value={view} options={[{ key: 'grid', label: 'Grid' }, { key: 'list', label: 'List' }]}
+            style={styles.viewSwitch} onChange={(next) => { setView(next); listRef.current?.scrollToOffset({ offset: 0, animated: false }); }} />
+        </View>
+      ) : searching ? (
         <TextField
           label="Search the menu"
           hideLabel
@@ -242,7 +258,7 @@ export default function MenuScreen() {
       ) : null}
 
       <View style={styles.body}>
-        <CategoryRail categories={categories} active={active} onSelect={jumpTo} width={railWidth} isTablet={isTablet} />
+        <CategoryRail categories={categories} active={categories.some(c => c.id === active) ? active : categories[0]?.id ?? active} onSelect={jumpTo} width={railWidth} isTablet={isTablet} />
         <FlatList
           ref={listRef}
           data={rows}
@@ -266,10 +282,10 @@ export default function MenuScreen() {
             <View style={{ height: rowHeight, paddingBottom: 10 }}>
               <View style={[styles.row, { flex: 1 }]}>
                 {row.items.map((item) => (
-                  <ItemCard key={item.id} item={item} layout={isTablet ? 'tile' : 'row'}
+                  <ItemCard key={item.id} item={item} layout={tileView ? 'tile' : 'row'}
                     inCart={inCartByItem[item.id]} list={list} soldOut={item.soldOut} onPress={openItem} />
                 ))}
-                {row.items.length < columns ? <View style={{ flex: 1 }} /> : null}
+                {Array.from({ length: columns - row.items.length }, (_, i) => <View key={`empty-${i}`} style={{ flex: 1 }} />)}
               </View>
             </View>
           )}
@@ -345,6 +361,12 @@ const styles = themedStyles(() => ({
     paddingVertical: 8,
     backgroundColor: colors.surface,
   },
+  desktopTools: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8,
+    backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line,
+  },
+  desktopSearch: { flex: 1, maxWidth: 560 },
+  viewSwitch: { width: 180, marginLeft: 'auto' },
   none: {
     paddingVertical: 48,
   },

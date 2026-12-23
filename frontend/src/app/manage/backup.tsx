@@ -136,6 +136,9 @@ interface EmailStatus {
   lastSentAt: string | null;
   lastError: string;
   backupTime: string;
+  lastScheduledEmailAt?: string | null;
+  lastScheduledDriveAt?: string | null;
+  lastCronPingAt?: string | null;
 }
 
 function SchedulePanel() {
@@ -143,10 +146,11 @@ function SchedulePanel() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [status, setStatus] = useState<EmailStatus | null>(null);
   useEffect(() => {
     let active = true;
     api<EmailStatus>('/backup-settings', { token: currentToken() }).then(s => {
-      if (active) { setTime(s.backupTime || '02:00'); setReady(true); }
+      if (active) { setStatus(s); setTime(s.backupTime || '02:00'); setReady(true); }
     }, e => { if (active) setResult({ bad: true, text: messageOf(e) }); });
     return () => { active = false; };
   }, []);
@@ -157,7 +161,7 @@ function SchedulePanel() {
     setBusy(true); setResult(null);
     try {
       const s = await api<EmailStatus>('/backup-settings', { method: 'PUT', token: currentToken(), body: { backupTime: time.trim() } });
-      setTime(s.backupTime); setResult({ text: 'Daily backup time saved.' });
+      setStatus(s); setTime(s.backupTime); setResult({ text: 'Daily backup time saved.' });
     } catch (e) { setResult({ bad: true, text: messageOf(e) }); }
     finally { setBusy(false); }
   };
@@ -175,6 +179,12 @@ function SchedulePanel() {
     {result ? <Notice {...result} /> : null}
     <AppButton label={busy ? 'Working…' : 'Save backup time'} onPress={() => void save()} disabled={!ready || busy} />
     <AppButton label="Back up now" variant="outline" onPress={() => void now()} disabled={busy} />
+    {status ? <>
+      <Txt size={13} color={colors.muted}>Last automatic Drive backup · {status.lastScheduledDriveAt ? when(Date.parse(status.lastScheduledDriveAt)) : 'Not recorded yet'}</Txt>
+      <Txt size={13} color={colors.muted}>Last automatic email · {status.lastScheduledEmailAt ? when(Date.parse(status.lastScheduledEmailAt)) : 'Not recorded yet'}</Txt>
+      <Txt size={13} color={colors.muted}>External backup trigger · {status.lastCronPingAt ? when(Date.parse(status.lastCronPingAt)) : 'Not recorded yet'}</Txt>
+      <Txt size={12} color={colors.muted}>The server also checks schedules while awake. Keep-alive requests to the home URL do not appear as backup triggers.</Txt>
+    </> : null}
   </Panel>;
 }
 
