@@ -10,11 +10,13 @@ type ThemeStore = {
 export const useThemeStore = create<ThemeStore>()(
   persist(
     (set) => ({
-      isDark: true,
+      isDark: false,
       toggle: () => set(s => ({ isDark: !s.isDark })),
     }),
     {
-      name: 'al-farooq-theme',
+      // A fresh key makes the Craving Point app start in AWN's light palette, even
+      // when an older install saved the former dark default under al-farooq-theme.
+      name: 'craving-point-theme',
       storage: createJSONStorage(() => AsyncStorage),
     }
   )

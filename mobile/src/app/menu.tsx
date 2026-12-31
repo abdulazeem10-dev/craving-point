@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
@@ -24,7 +24,7 @@ function parseTarget(p: { kind?: string; tableNo?: string; orderNo?: string }): 
 
 // One dish row, styled like the website's .pos-item-card. Memoized so scrolling or
 // tapping a category never re-renders the dishes.
-const DishCard = memo(function DishCard({ m, qty, area, C, onOpen }: { m: any; qty: number; area: Area; C: Theme; onOpen: (id: string) => void }) {
+const DishCard = memo(function DishCard({ m, qty, area, C, onOpen, layout = 'row', width }: { m: any; qty: number; area: Area; C: Theme; onOpen: (id: string) => void; layout?: 'row' | 'tile'; width?: number }) {
   const variants = Array.isArray(m.variants) && m.variants.length ? m.variants : [];
   const diets: string[] = variants.length ? [...new Set<string>(variants.map((v: any) => v.diet))] : [m.diet || 'Veg'];
   const allPrices = (variants.length
@@ -36,6 +36,31 @@ const DishCard = memo(function DishCard({ m, qty, area, C, onOpen }: { m: any; q
     variants.length > 1 ||
     (variants[0] && variants[0].half != null && variants[0].full != null) ||
     (m.prices && m.prices.half != null && m.prices.full != null);
+
+  if (layout === 'tile') {
+    return (
+      <TouchableOpacity activeOpacity={0.92} onPress={() => onOpen(m.id)} style={[s.tile, { width, backgroundColor: C.card, borderColor: C.border }]}>
+        <View style={[s.tileArt, { backgroundColor: C.isDark ? 'rgba(255,255,255,0.06)' : '#f6f6f6' }]}>
+          {m.image
+            ? <Image source={{ uri: m.image }} style={s.artImg} contentFit="cover" cachePolicy="memory-disk" transition={0} recyclingKey={m.id} />
+            : <PlateArt category={m.category} width={(width || 200) * 0.68} height={100} />}
+          {qty > 0 && <View style={s.badge}><Text style={{ color: '#fff', fontFamily: Fonts.bold, fontSize: 11 }}>{qty}</Text></View>}
+        </View>
+        <View style={s.tileBody}>
+          <Text style={{ fontFamily: Fonts.semiBold, fontSize: 14, lineHeight: 19, color: C.ink }} numberOfLines={2}>{m.name}</Text>
+          <View style={s.marks}>{diets.map((d) => <FoodMark key={d} diet={d} size={15} />)}</View>
+          <View style={s.tileFooter}>
+            <Text style={{ fontFamily: Fonts.bold, fontSize: 14, color: C.red }} numberOfLines={1}>
+              {hasMultiple ? <Text style={{ fontFamily: Fonts.medium, fontSize: 11, color: C.muted }}>from </Text> : null}{money(minPrice)}
+            </Text>
+            <View style={[s.add, s.tileAdd, { backgroundColor: C.red, shadowColor: C.red }]}>
+              <Text style={{ color: '#fff', fontSize: 22, fontFamily: Fonts.semiBold, lineHeight: 26 }}>+</Text>
+            </View>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  }
 
   return (
     <TouchableOpacity activeOpacity={0.92} onPress={() => onOpen(m.id)} style={[s.card, { backgroundColor: C.card, borderColor: C.border }]}>
@@ -64,9 +89,10 @@ const DishCard = memo(function DishCard({ m, qty, area, C, onOpen }: { m: any; q
 });
 
 // All sections. Only re-renders when the menu, the quantities or the theme change.
-const MenuSections = memo(function MenuSections({ cats, items, qtyById, area, C, onOpen, onSectionLayout }: {
+const MenuSections = memo(function MenuSections({ cats, items, qtyById, area, C, onOpen, onSectionLayout, grid, cardWidth }: {
   cats: string[]; items: any[]; qtyById: Record<string, number>; area: Area; C: Theme;
   onOpen: (id: string) => void; onSectionLayout: (c: string, y: number) => void;
+  grid: boolean; cardWidth: number;
 }) {
   return (
     <>
@@ -78,7 +104,9 @@ const MenuSections = memo(function MenuSections({ cats, items, qtyById, area, C,
               <Text style={{ fontFamily: Fonts.bold, fontSize: 15, color: C.ink }}>{c}</Text>
               <Text style={{ fontFamily: Fonts.regular, fontSize: 11.5, color: C.muted }}>{sec.length} {sec.length === 1 ? 'item' : 'items'}</Text>
             </View>
-            {sec.map((m: any) => <DishCard key={m.id} m={m} qty={qtyById[m.id] || 0} area={area} C={C} onOpen={onOpen} />)}
+            <View style={grid ? s.gridRow : undefined}>
+              {sec.map((m: any) => <DishCard key={m.id} m={m} qty={qtyById[m.id] || 0} area={area} C={C} onOpen={onOpen} layout={grid ? 'tile' : 'row'} width={grid ? cardWidth : undefined} />)}
+            </View>
           </View>
         );
       })}
@@ -87,9 +115,9 @@ const MenuSections = memo(function MenuSections({ cats, items, qtyById, area, C,
 });
 
 // Left category rail, styled like the website's .pos-cat-rail / .pos-cat-btn.
-const CategoryRail = memo(function CategoryRail({ cats, active, C, onPick }: { cats: string[]; active: string; C: Theme; onPick: (c: string) => void }) {
+const CategoryRail = memo(function CategoryRail({ cats, active, C, onPick, width }: { cats: string[]; active: string; C: Theme; onPick: (c: string) => void; width: number }) {
   return (
-    <ScrollView style={[s.rail, { backgroundColor: C.card, borderRightColor: C.border }]} showsVerticalScrollIndicator={false}
+    <ScrollView style={[s.rail, { width, backgroundColor: C.card, borderRightColor: C.border }]} showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingTop: 8, paddingBottom: 100, paddingHorizontal: 4 }}>
       {cats.map((c) => {
         const on = active === c;
@@ -108,6 +136,7 @@ const CategoryRail = memo(function CategoryRail({ cats, active, C, onPick }: { c
 
 export default function MenuScreen() {
   const C = usePosTheme();
+  const { width: screenWidth } = useWindowDimensions();
   const router = useRouter();
   const params = useLocalSearchParams<{ kind?: string; tableNo?: string; orderNo?: string }>();
   const target = useMemo(() => parseTarget(params), [params.kind, params.tableNo, params.orderNo]);
@@ -119,6 +148,10 @@ export default function MenuScreen() {
     () => [...new Set([...CATEGORY_ORDER, ...items.map((m: any) => m.category).filter(Boolean)])].filter((c) => items.some((m: any) => m.category === c)),
     [items]
   );
+  const grid = screenWidth >= 900;
+  const columns = screenWidth >= 1360 ? 4 : 3;
+  const railWidth = grid ? 124 : 78;
+  const cardWidth = Math.floor((Math.min(screenWidth, 820) - railWidth - 24 - (columns - 1) * 12) / columns);
   // Active category is local to this screen: changing it only re-renders the rail.
   const [activeState, setActive] = useState('');
   const active = cats.includes(activeState) ? activeState : cats[0];
@@ -229,11 +262,11 @@ export default function MenuScreen() {
       />
 
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <CategoryRail cats={cats} active={active} C={C} onPick={pickCat} />
+        <CategoryRail cats={cats} active={active} C={C} onPick={pickCat} width={railWidth} />
 
         <ScrollView ref={scrollRef} style={{ flex: 1 }} onScroll={onScroll} scrollEventThrottle={48}
           contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: cartCount > 0 ? 100 : 24 }}>
-          <MenuSections cats={shownCats} items={items} qtyById={qtyById} area={area} C={C} onOpen={onOpen} onSectionLayout={onSectionLayout} />
+          <MenuSections cats={shownCats} items={items} qtyById={qtyById} area={area} C={C} onOpen={onOpen} onSectionLayout={onSectionLayout} grid={grid} cardWidth={cardWidth} />
         </ScrollView>
       </View>
 
@@ -263,6 +296,12 @@ const s = StyleSheet.create({
   catLabel: { fontFamily: Fonts.bold, fontSize: 10, lineHeight: 11.5, textAlign: 'center' },
   secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingTop: 14, paddingBottom: 8 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 10 },
+  gridRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: { borderWidth: 1, borderRadius: 20, overflow: 'hidden', marginBottom: 12 },
+  tileArt: { width: '100%', aspectRatio: 1.2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  tileBody: { minHeight: 118, padding: 12, gap: 6 },
+  tileFooter: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  tileAdd: { width: 36, height: 36, borderRadius: 18 },
   art: { width: 78, height: 62, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   artImg: { width: '100%', height: '100%' },
   badge: { position: 'absolute', top: 4, left: 4, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: '#1c1917', alignItems: 'center', justifyContent: 'center' },
