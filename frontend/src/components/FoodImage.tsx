@@ -21,9 +21,9 @@ function isOriginalCatalogPhoto(uri: string, id: string) {
 }
 
 /** Real photo when the menu item has one, otherwise the drawn plate for its category. */
-export function FoodImage({ item, width }: { item: MenuItem; width: number }) {
+export function FoodImage({ item, width, height: requestedHeight }: { item: MenuItem; width: number; height?: number }) {
   const [failedUri, setFailedUri] = useState<string | null>(null);
-  const height = (width * 120) / 160;
+  const height = requestedHeight ?? (width * 120) / 160;
   const uri = typeof item.image === 'object' && item.image !== null && 'uri' in item.image ? item.image.uri : undefined;
   // The generated copies are available offline until the Cloudinary URL is synced.
   const local = generatedPhotos[item.id];

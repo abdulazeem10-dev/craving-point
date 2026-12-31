@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { View } from 'react-native';
 
 import { hasHalf, plainName, startingPrice, variantsOf, type MenuItem, type PriceList } from '../data/menu';
@@ -41,11 +41,13 @@ function PriceRow({
   multi,
   list,
   soldOut,
+  showAdd = true,
 }: {
   item: MenuItem;
   multi: boolean;
   list: PriceList;
   soldOut: boolean;
+  showAdd?: boolean;
 }) {
   return (
     <View style={styles.priceRow}>
@@ -70,11 +72,11 @@ function PriceRow({
         <Txt size={12} weight="semibold" color={colors.muted} style={styles.soldOutText}>
           Sold out
         </Txt>
-      ) : (
+      ) : showAdd ? (
         <View style={styles.addDot}>
           <Icon name="plus" size={22} color="#FFFFFF" strokeWidth={2.6} />
         </View>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -91,6 +93,7 @@ function CartBadge({ n, left }: { n: number; left?: boolean }) {
 }
 
 export const ItemCard = memo(function ItemCard({ item, onPress, layout, inCart = 0, list, soldOut = false }: Props) {
+  const [tileWidth, setTileWidth] = useState(0);
   const multi = variantsOf(item).length > 1 || hasHalf(item, list);
   // Cold drinks and water have no name of their own: the price is the title.
   const title = item.priceTitle ? formatRupees(startingPrice(item, list)) : item.name;
@@ -99,17 +102,17 @@ export const ItemCard = memo(function ItemCard({ item, onPress, layout, inCart =
   if (layout === 'tile') {
     return (
       <PressScale onPress={() => onPress(item)} accessibilityRole="button" accessibilityLabel={a11y} outerStyle={styles.tileOuter} disabled={soldOut} style={[styles.card, styles.tile, soldOut && styles.soldOut]}>
-        <View style={styles.tileArt}>
-          <FoodImage item={item} width={150} />
+        <View style={styles.tileArt} onLayout={(e) => setTileWidth(e.nativeEvent.layout.width)}>
+          <FoodImage item={item} width={tileWidth || 240} height={tileWidth || 240} />
+          {!soldOut ? <View style={styles.tileAdd}><Icon name="plus" size={20} color="#FFFFFF" strokeWidth={2.6} /></View> : null}
         </View>
         <View style={styles.tileBody}>
-          <Txt size={item.priceTitle ? 22 : 16} weight={item.priceTitle ? 'bold' : 'semibold'} numberOfLines={2} style={styles.name} tabular>
+          <Txt size={item.priceTitle ? 22 : 17} weight={item.priceTitle ? 'bold' : 'semibold'} numberOfLines={2} style={styles.name} tabular>
             {title}
           </Txt>
-          <Marks item={item} />
-          <PriceRow item={item} multi={multi} list={list} soldOut={soldOut} />
+          <View style={styles.tileMeta}><Marks item={item} /><PriceRow item={item} multi={multi} list={list} soldOut={soldOut} showAdd={false} /></View>
         </View>
-        <CartBadge n={inCart} />
+        <CartBadge n={inCart} left />
       </PressScale>
     );
   }
@@ -162,21 +165,40 @@ const styles = themedStyles(() => ({
   tile: {
     flex: 1,
     overflow: 'hidden',
-    borderRadius: 18,
+    borderRadius: 14,
   },
   tileArt: {
-    height: 128,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
+    aspectRatio: 1,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
     overflow: 'hidden',
     backgroundColor: colors.tile,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tileAdd: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.red,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tileBody: {
-    padding: 12,
-    gap: 6,
+    padding: 11,
+    paddingTop: 10,
+    gap: 5,
     flex: 1,
+  },
+  tileMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 'auto',
   },
   name: {
     minHeight: 21,
@@ -189,7 +211,6 @@ const styles = themedStyles(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 'auto',
   },
   soldOut: {
     opacity: 0.55,
@@ -198,9 +219,9 @@ const styles = themedStyles(() => ({
     lineHeight: 48,
   },
   addDot: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: colors.red,
     alignItems: 'center',
     justifyContent: 'center',

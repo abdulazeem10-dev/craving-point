@@ -95,10 +95,11 @@ export default function MenuScreen() {
   const lockUntil = useRef(0);
   const { fontScale, width } = useWindowDimensions();
   const desktop = (Platform.OS === 'web' && width >= 900) || (isTablet && width >= 1000);
-  const tileView = isTablet && (!desktop || view === 'grid');
+  const tileView = (Platform.OS === 'web' && width >= 900 && view === 'grid') || (isTablet && (!desktop || view === 'grid'));
   const headerHeight = Math.ceil(44 * Math.max(1, fontScale));
-  const rowHeight = Math.ceil((tileView ? 280 : 120) * Math.max(1, fontScale));
-  const columns = tileView ? (width >= 1200 ? 3 : 2) : 1;
+  const columns = tileView ? (width >= 1500 ? 4 : width >= 1200 ? 3 : 2) : 1;
+  const cardWidth = (width - railWidth - 32 - (columns - 1) * 12) / columns;
+  const rowHeight = Math.ceil((tileView ? cardWidth + 108 : 120) * Math.max(1, fontScale));
   const { rows, offsets, headers, categoryOffsets } = useMemo(() => {
     const rows: MenuRow[] = [];
     const offsets: number[] = [];
