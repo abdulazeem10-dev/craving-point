@@ -70,7 +70,7 @@ export default function CustomerScreen() {
     }
   };
 
-  const inputBox = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, borderRadius: 14, paddingHorizontal: 12 };
+  const inputBox = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, borderRadius: 10, paddingHorizontal: 12 };
   const input = { flex: 1, fontFamily: Fonts.regular, fontSize: 15, color: C.ink, paddingVertical: 12 };
   const label = { fontFamily: Fonts.bold, fontSize: 12.5, color: C.ink, marginBottom: 6 };
   const optional = <Text style={{ fontFamily: Fonts.regular, color: C.muted }}> · optional</Text>;

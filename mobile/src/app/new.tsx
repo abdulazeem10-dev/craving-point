@@ -59,13 +59,13 @@ export default function NewOrderChooser() {
 
 const s = StyleSheet.create({
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  card: { width: '100%', maxWidth: 440, borderRadius: 22, padding: 18, elevation: 12 },
+  card: { width: '100%', maxWidth: 440, borderRadius: 12, padding: 18, elevation: 12 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   title: { fontFamily: Fonts.bold, fontSize: 18 },
   sub: { fontFamily: Fonts.regular, fontSize: 12.5, marginTop: 2 },
   close: { width: 36, height: 36, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  opt: { flex: 1, minHeight: 128, borderRadius: 18, borderWidth: 2, paddingVertical: 16, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  opt: { flex: 1, minHeight: 128, borderRadius: 10, borderWidth: 2, paddingVertical: 16, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', gap: 6 },
   modeIcon: { width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   optTitle: { fontFamily: Fonts.bold, fontSize: 14, textAlign: 'center' },
   optSub: { fontFamily: Fonts.medium, fontSize: 11, textAlign: 'center' },

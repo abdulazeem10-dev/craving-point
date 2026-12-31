@@ -12,7 +12,7 @@ export function Screen({ children, edges }: { children: ReactNode; edges?: ('top
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={edges ?? ['top', 'bottom', 'left', 'right']}>
       {/* on tablets and in landscape the content stays a comfortable reading width, centred */}
-      <View style={{ flex: 1, width: '100%', maxWidth: 820, alignSelf: 'center' }}>{children}</View>
+      <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>{children}</View>
     </SafeAreaView>
   );
 }
@@ -24,8 +24,8 @@ export function Header({ title, subtitle, right, onBack }: { title: string; subt
   const back = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
   return (
     <View style={s.header}>
-      <TouchableOpacity onPress={back} style={[s.iconBtn, { backgroundColor: C.card, borderColor: C.border }]} accessibilityLabel="Back">
-        <PosIcon name="back" color={C.ink} size={20} />
+      <TouchableOpacity onPress={back} style={[s.iconBtn, { backgroundColor: C.card }]} accessibilityLabel="Back">
+        <PosIcon name="back" color={C.red} size={24} />
       </TouchableOpacity>
       <View style={{ flex: 1 }}>
         <Text style={[s.title, { color: C.ink }]} numberOfLines={1}>{title}</Text>
@@ -38,7 +38,7 @@ export function Header({ title, subtitle, right, onBack }: { title: string; subt
 
 export function Card({ children, style, onPress }: { children: ReactNode; style?: ViewStyle; onPress?: () => void }) {
   const C = usePosTheme();
-  const base: ViewStyle = { backgroundColor: C.card, borderColor: C.border, borderWidth: 1, borderRadius: 22, padding: 16 };
+  const base: ViewStyle = { backgroundColor: C.card, borderColor: C.border, borderWidth: 1, borderRadius: 12, padding: 16 };
   if (onPress) return <TouchableOpacity activeOpacity={0.9} onPress={onPress} style={[base, style]}>{children}</TouchableOpacity>;
   return <View style={[base, style]}>{children}</View>;
 }
@@ -134,14 +134,14 @@ export const text = {
 };
 
 const s = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 },
-  iconBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: Fonts.bold, fontSize: 18 },
-  sub: { fontFamily: Fonts.regular, fontSize: 12, marginTop: 1 },
-  btn: { borderRadius: 16, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8 },
+  iconBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  title: { fontFamily: Fonts.bold, fontSize: 19 },
+  sub: { fontFamily: Fonts.regular, fontSize: 13, marginTop: 1 },
+  btn: { borderRadius: 10, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
   btnText: { fontFamily: Fonts.bold, fontSize: 15 },
   chip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, padding: 18, paddingBottom: 28, maxHeight: '88%' },
+  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, padding: 18, paddingBottom: 28, maxHeight: '88%' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
   toastWrap: { position: 'absolute', left: 0, right: 0, bottom: 90, alignItems: 'center' },
   toast: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },

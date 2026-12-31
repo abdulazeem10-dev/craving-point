@@ -24,6 +24,14 @@ const LIGHT = {
   /** Order marked as paid (P). */
   paid: '#2E8B3E',
   paidTint: '#E3F2E5',
+  greenTint: '#DFF3E3',
+  greenLine: '#9FD3AA',
+  greenInk: '#1F6B2E',
+  greenPressed: '#CBEBD2',
+  yellowTint: '#FFF4C9',
+  yellowLine: '#E8C65A',
+  yellowInk: '#6B5100',
+  yellowPressed: '#FCEBB0',
   /** Needs attention soon, but nothing is wrong yet. */
   amber: '#A86A00',
   amberTint: '#FBF0DA',
@@ -56,6 +64,14 @@ const DARK: Palette = {
   scrim: 'rgba(0, 0, 0, 0.7)',
   paid: '#2FA55A',
   paidTint: '#14301F',
+  greenTint: '#173322',
+  greenLine: '#2F6B3E',
+  greenInk: '#8FD6A0',
+  greenPressed: '#1F4229',
+  yellowTint: '#3A3214',
+  yellowLine: '#8A7425',
+  yellowInk: '#F2D37A',
+  yellowPressed: '#4A4019',
   amber: '#F5B03E',
   amberTint: '#3A2B10',
   veg: '#35B866',
@@ -72,8 +88,30 @@ export const colors: Palette = { ...LIGHT };
 let dark = false;
 
 export function applyScheme(nextDark: boolean) {
+  if (dark === nextDark) return;
   dark = nextDark;
   Object.assign(colors, dark ? DARK : LIGHT);
+  replace(shadow, makeShadow(dark, false));
+  replace(shadowLifted, makeShadow(dark, true));
+}
+
+function makeShadow(isDark: boolean, lifted: boolean): ViewStyle {
+  const alpha = isDark ? (lifted ? 0.5 : 0.45) : lifted ? 0.12 : 0.08;
+  return Platform.select<ViewStyle>({
+    web: { boxShadow: lifted ? `0 -4px 24px rgba(0,0,0,${alpha})` : `0 2px 10px rgba(0,0,0,${alpha})` } as ViewStyle,
+    default: {
+      shadowColor: '#000',
+      shadowOpacity: alpha,
+      shadowRadius: lifted ? 24 : 10,
+      shadowOffset: { width: 0, height: lifted ? -4 : 2 },
+      elevation: lifted ? 12 : 3,
+    },
+  })!;
+}
+
+function replace(target: ViewStyle, next: ViewStyle) {
+  for (const key of Object.keys(target)) delete (target as Record<string, unknown>)[key];
+  Object.assign(target, next);
 }
 
 /** Like `StyleSheet.create`, for styles that use `colors`: made once for day and once for night. */
@@ -107,24 +145,6 @@ export const space = {
 } as const;
 
 /** One soft shadow, used for cards and sheets. */
-export const shadow: ViewStyle = Platform.select<ViewStyle>({
-  web: { boxShadow: '0 2px 10px rgba(0,0,0,0.08)' } as ViewStyle,
-  default: {
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
-})!;
+export const shadow: ViewStyle = makeShadow(false, false);
 
-export const shadowLifted: ViewStyle = Platform.select<ViewStyle>({
-  web: { boxShadow: '0 -4px 24px rgba(0,0,0,0.12)' } as ViewStyle,
-  default: {
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 12,
-  },
-})!;
+export const shadowLifted: ViewStyle = makeShadow(false, true);

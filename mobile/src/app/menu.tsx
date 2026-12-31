@@ -125,8 +125,8 @@ const CategoryRail = memo(function CategoryRail({ cats, active, C, onPick, width
         return (
           <TouchableOpacity key={c} onPress={() => onPick(c)} activeOpacity={0.9}
             style={[s.catBtn, { borderLeftColor: on ? C.red : 'transparent', backgroundColor: on ? (C.isDark ? 'rgba(230,57,70,0.15)' : C.redSoft) : 'transparent' }]}>
-            <CategoryIcon category={c} color={color} size={20} />
-            <Text style={[s.catLabel, { color }]} numberOfLines={2}>{c.toUpperCase()}</Text>
+            <CategoryIcon category={c} color={color} size={width >= 100 ? 28 : 24} />
+            <Text style={[s.catLabel, { color, fontSize: width >= 100 ? 13 : 11 }]} numberOfLines={2}>{c}</Text>
           </TouchableOpacity>
         );
       })}
@@ -149,7 +149,7 @@ export default function MenuScreen() {
     [items]
   );
   const grid = screenWidth >= 900;
-  const columns = screenWidth >= 1360 ? 4 : 3;
+  const columns = screenWidth >= 1500 ? 4 : screenWidth >= 1200 ? 3 : 2;
   const railWidth = grid ? 124 : 78;
   const cardWidth = Math.floor((Math.min(screenWidth, 820) - railWidth - 24 - (columns - 1) * 12) / columns);
   // Active category is local to this screen: changing it only re-renders the rail.
@@ -292,14 +292,14 @@ const s = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
   homeBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   rail: { width: 78, flexGrow: 0, borderRightWidth: 1 },
-  catBtn: { minHeight: 60, marginHorizontal: 5, borderRadius: 14, borderLeftWidth: 3, alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 4 },
-  catLabel: { fontFamily: Fonts.bold, fontSize: 10, lineHeight: 11.5, textAlign: 'center' },
+  catBtn: { minHeight: 76, marginHorizontal: 5, borderRadius: 14, borderLeftWidth: 3, alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 4 },
+  catLabel: { fontFamily: Fonts.semiBold, lineHeight: 15, textAlign: 'center' },
   secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingTop: 14, paddingBottom: 8 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 10 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 10 },
   gridRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: { borderWidth: 1, borderRadius: 20, overflow: 'hidden', marginBottom: 12 },
-  tileArt: { width: '100%', aspectRatio: 1.2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  tileBody: { minHeight: 118, padding: 12, gap: 6 },
+  tile: { borderWidth: 1, borderRadius: 14, overflow: 'hidden', marginBottom: 12 },
+  tileArt: { width: '100%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  tileBody: { minHeight: 96, padding: 11, gap: 5 },
   tileFooter: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   tileAdd: { width: 36, height: 36, borderRadius: 18 },
   art: { width: 78, height: 62, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

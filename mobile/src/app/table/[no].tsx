@@ -87,7 +87,7 @@ export default function SharedTable() {
 
 const s = StyleSheet.create({
   homeBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 },
   seat: { minWidth: 54, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 12, alignItems: 'center' },
   seatKicker: { fontFamily: Fonts.bold, fontSize: 9, letterSpacing: 0.5 },
   seatNo: { fontFamily: Fonts.bold, fontSize: 18, lineHeight: 20 },

@@ -48,7 +48,7 @@ export function PressScale({
   );
 }
 
-type Variant = 'solid' | 'outline' | 'light';
+type Variant = 'solid' | 'outline' | 'light' | 'grey' | 'green' | 'greenSolid' | 'yellow';
 
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
   label: string;
@@ -71,7 +71,7 @@ export function AppButton({
   disabled,
   ...rest
 }: Props) {
-  const textColor = variant === 'solid' ? '#FFFFFF' : colors.red;
+  const textColor = variant === 'solid' || variant === 'greenSolid' ? '#FFFFFF' : variant === 'grey' ? colors.muted : variant === 'green' ? colors.greenInk : variant === 'yellow' ? colors.yellowInk : colors.red;
   return (
     <PressScale
       accessibilityRole="button"
@@ -89,6 +89,10 @@ export function AppButton({
           borderColor: colors.red,
         },
         variant === 'light' && { backgroundColor: pressed ? colors.redTintPressed : colors.redTint },
+        variant === 'grey' && { backgroundColor: pressed ? colors.tile : colors.surface, borderWidth: 1.5, borderColor: colors.line },
+        variant === 'green' && { backgroundColor: pressed ? colors.greenPressed : colors.greenTint, borderWidth: 1.5, borderColor: colors.greenLine },
+        variant === 'greenSolid' && { backgroundColor: pressed ? colors.greenInk : colors.paid },
+        variant === 'yellow' && { backgroundColor: pressed ? colors.yellowPressed : colors.yellowLine },
         disabled && styles.disabled,
       ]}
     >

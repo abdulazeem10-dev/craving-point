@@ -463,7 +463,7 @@ const s = StyleSheet.create({
   badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   step: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontFamily: Fonts.bold, fontSize: 20, marginTop: -2 },
-  hero: { borderRadius: 20, paddingVertical: 20, paddingHorizontal: 18 },
+  hero: { borderRadius: 12, paddingVertical: 20, paddingHorizontal: 18 },
   heroLabel: { fontFamily: Fonts.bold, fontSize: 11, letterSpacing: 1, color: 'rgba(255,255,255,0.85)' },
   heroValue: { fontFamily: Fonts.bold, fontSize: 34, color: '#fff', marginTop: 4 },
   heroSub: { fontFamily: Fonts.regular, fontSize: 12.5, color: 'rgba(255,255,255,0.9)', marginTop: 2 },

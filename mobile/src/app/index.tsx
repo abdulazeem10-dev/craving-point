@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   menuSep: { height: 1, marginVertical: 4 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   stack: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
-  modeCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 22, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 16 },
+  modeCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 999, borderWidth: 1, minHeight: 76, paddingHorizontal: 14, paddingVertical: 12 },
   modeIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   modeTitle: { fontFamily: Fonts.bold, fontSize: 16 },
   modeSub: { fontFamily: Fonts.regular, fontSize: 12.5, marginTop: 1 },
