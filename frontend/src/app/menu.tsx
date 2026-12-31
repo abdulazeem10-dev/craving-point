@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, Platform, Pressable, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartBar } from '../components/CartBar';
@@ -94,7 +94,7 @@ export default function MenuScreen() {
   const listRef = useRef<FlatList<MenuRow>>(null);
   const lockUntil = useRef(0);
   const { fontScale, width } = useWindowDimensions();
-  const desktop = isTablet && width >= 1000;
+  const desktop = (Platform.OS === 'web' && width >= 900) || (isTablet && width >= 1000);
   const tileView = isTablet && (!desktop || view === 'grid');
   const headerHeight = Math.ceil(44 * Math.max(1, fontScale));
   const rowHeight = Math.ceil((tileView ? 280 : 120) * Math.max(1, fontScale));

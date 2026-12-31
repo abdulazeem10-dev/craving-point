@@ -34,7 +34,9 @@ export const useThemeStore = create<ThemeState>()(
       },
     }),
     {
-      name: 'alfarooq-pos/theme',
+      // Keep Craving Point's saved look separate from the Al-Farooq source app.
+      // New browser installs then open in the light AWN palette by default.
+      name: 'craving-point/theme',
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => ({ dark: s.dark }),
       onRehydrateStorage: () => (s) => apply(s?.dark ?? false),
