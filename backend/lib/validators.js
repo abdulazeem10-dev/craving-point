@@ -33,7 +33,28 @@ function normalizePhone(value, defaultCountryCode) {
  * `saved`: the order as the server has it. Its lines were checked when they were added, so a price that has
  * changed on the menu since then, or a dish that is sold out now, does not stop the bill.
  */
-function validStaffOrder(order, menu, inventory = [], { tableSetup, saved } = {}) {
+const CHARGE_KINDS = ['delivery', 'packaging'];
+
+/**
+ * The delivery and packaging charges set up in Admin → Charges (`billSettings.charges`) for an order of this type,
+ * exactly as the app puts them on the order. Kept the same as frontend/src/print/printSettings.ts.
+ */
+function billCharges(billSettings, orderType) {
+  const c = billSettings && typeof billSettings.charges === 'object' && billSettings.charges ? billSettings.charges : {};
+  const amount = v => {
+    const n = Math.round(Number(v) * 100) / 100;
+    return Number.isFinite(n) && n > 0 && n <= 10000 ? n : 0;
+  };
+  const type = String(orderType || '').toLowerCase();
+  const kind = type.includes('deliv') ? 'delivery' : type.includes('dine') ? 'dinein' : 'takeaway';
+  const packagingFor = Array.isArray(c.packagingFor) ? c.packagingFor : ['takeaway', 'delivery'];
+  const out = [];
+  if (kind === 'delivery' && amount(c.delivery)) out.push({ kind: 'delivery', label: 'Delivery', amount: amount(c.delivery) });
+  if (kind !== 'dinein' && packagingFor.includes(kind) && amount(c.packaging)) out.push({ kind: 'packaging', label: 'Packaging', amount: amount(c.packaging) });
+  return out;
+}
+
+function validStaffOrder(order, menu, inventory = [], { tableSetup, saved, billSettings } = {}) {
   if (
     !order || typeof order !== 'object' ||
     !String(order.id || '').trim() || String(order.id).length > 80 ||
@@ -171,12 +192,16 @@ function validStaffOrder(order, menu, inventory = [], { tableSetup, saved } = {}
   const acCharge = order.type === 'Dine-in' && isCharge(order.acCharge) ? Number(order.acCharge.value) : 0;
   const acAmount = order.acCharge?.type === 'amount' ? acCharge : Math.round(subtotal * acCharge / 100);
   const savedCharges = (saved?.extraCharges || []).filter(c => c?.kind !== 'ac').map(c => JSON.stringify(c));
+  const configured = billCharges(billSettings, order.type);
+  // A delivery or packaging charge is one the restaurant has set up for this kind of order, or one already saved.
+  const isConfigured = c => configured.some(x => x.kind === c?.kind && x.label === c.label && near(c.amount, x.amount)) &&
+    Object.keys(c).every(k => ['kind', 'label', 'amount'].includes(k));
   if (
     charges.length > 10 ||
-    charges.filter(c => c?.kind === 'ac').length > 1 ||
+    ['ac', ...CHARGE_KINDS].some(kind => charges.filter(c => c?.kind === kind).length > 1) ||
     charges.some(c => c?.kind === 'ac'
       ? !acCharge || !near(c.amount, acAmount)
-      : !savedCharges.includes(JSON.stringify(c)))
+      : !savedCharges.includes(JSON.stringify(c)) && !isConfigured(c))
   ) return false;
 
   const total = round2(subtotal - discount + tax + charges.reduce((n, c) => n + Number(c.amount || 0), 0));
@@ -222,4 +247,4 @@ function validStaffOrder(order, menu, inventory = [], { tableSetup, saved } = {}
   return ['Held', 'Received', ...(done ? ['Served', 'Delivered', 'Cancelled'] : []), ...(saved ? ['Preparing', 'Ready'] : [])].includes(order.status);
 }
 
-module.exports = { passwordIsValid, normalizePhone, validStaffOrder };
+module.exports = { passwordIsValid, normalizePhone, validStaffOrder, billCharges };

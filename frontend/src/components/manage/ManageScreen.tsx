@@ -8,7 +8,7 @@ import { colors, radius, shadow, themedStyles } from '../../theme';
 import { ScreenHeader } from '../ScreenHeader';
 import { Txt } from '../Txt';
 
-type Fallback = '/' | '/manage/menu' | '/platform/organizations';
+type Fallback = '/' | '/manage/menu' | '/manage/settings' | '/platform/organizations';
 
 /** Back, or to `fallback` when the page was opened directly (a reload on the website). */
 export const goBack = (fallback: Fallback = '/') => (router.canGoBack() ? router.back() : router.replace(fallback));
@@ -18,11 +18,12 @@ interface Props {
   subtitle?: string;
   fallback?: Fallback;
   maxWidth?: number;
+  footer?: ReactNode;
   children: ReactNode;
 }
 
 /** Frame of the pages behind the Home menu button: header, then a scrolling column of panels. */
-export function ManageScreen({ title, subtitle, fallback, maxWidth, children }: Props) {
+export function ManageScreen({ title, subtitle, fallback, maxWidth, footer, children }: Props) {
   const insets = useSafeAreaInsets();
   const { gutter, maxContent } = useLayout();
   return (
@@ -33,11 +34,18 @@ export function ManageScreen({ title, subtitle, fallback, maxWidth, children }: 
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.content,
-            { paddingHorizontal: gutter, maxWidth: maxWidth ?? maxContent, paddingBottom: insets.bottom + 32 },
+            { paddingHorizontal: gutter, maxWidth: maxWidth ?? maxContent, paddingBottom: footer ? 18 : insets.bottom + 32 },
           ]}
         >
           {children}
         </ScrollView>
+        {footer ? (
+          <View style={{ backgroundColor: colors.surface, borderTopColor: colors.dash, borderTopWidth: 1 }}>
+            <View style={{ width: '100%', maxWidth: maxWidth ?? maxContent, alignSelf: 'center', paddingHorizontal: gutter, paddingTop: 12, paddingBottom: Math.max(12, insets.bottom) }}>
+              {footer}
+            </View>
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
     </View>
   );

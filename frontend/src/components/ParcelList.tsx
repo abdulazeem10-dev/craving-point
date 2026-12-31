@@ -116,9 +116,9 @@ export function ParcelList({ orders, showType = false }: { orders: Order[]; show
           amount={dueOf(ask.order)}
           reference={`BILL-${ask.order.no}`}
           confirmLabel={ask.handOver ? 'Paid, close the order' : 'Payment received'}
-          onPaid={(method) => {
-            if (ask.handOver) completeOrder(ask.order.no, method);
-            else setPayment(ask.order.no, method);
+          onPaid={(method, split) => {
+            if (ask.handOver) completeOrder(ask.order.no, method, split);
+            else setPayment(ask.order.no, method, split);
             ask.handOver?.(true);
             setAsk(null);
           }}

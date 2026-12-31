@@ -48,6 +48,35 @@ describe('AC tables', () => {
   });
 });
 
+describe('Delivery and packaging charges', () => {
+  const billSettings = { charges: { delivery: 20, packaging: 10, packagingFor: ['takeaway', 'delivery'] } };
+  const DELIVERY = { kind: 'delivery', label: 'Delivery', amount: 20 };
+  const PACKAGING = { kind: 'packaging', label: 'Packaging', amount: 10 };
+  const parcel = (type, extraCharges) => order({ type, table: '', tableNo: null, extraCharges });
+
+  test('the charges set up in Admin are accepted on the right orders', () => {
+    expect(validStaffOrder(parcel('Delivery', [PACKAGING, DELIVERY]), MENU, [], { billSettings })).toBe(true);
+    expect(validStaffOrder(parcel('Takeaway', [PACKAGING]), MENU, [], { billSettings })).toBe(true);
+  });
+  test('a charge that is not set up, or set up for another order type, is refused', () => {
+    expect(validStaffOrder(parcel('Takeaway', [DELIVERY]), MENU, [], { billSettings })).toBe(false);
+    expect(validStaffOrder(order({ extraCharges: [PACKAGING] }), MENU, [], { billSettings })).toBe(false);
+    expect(validStaffOrder(parcel('Delivery', [DELIVERY]), MENU)).toBe(false);
+    const onlyDelivery = { charges: { ...billSettings.charges, packagingFor: ['delivery'] } };
+    expect(validStaffOrder(parcel('Takeaway', [PACKAGING]), MENU, [], { billSettings: onlyDelivery })).toBe(false);
+  });
+  test('a changed amount, a doubled charge or an extra field is refused', () => {
+    expect(validStaffOrder(parcel('Delivery', [{ ...DELIVERY, amount: 50 }]), MENU, [], { billSettings })).toBe(false);
+    expect(validStaffOrder(parcel('Delivery', [DELIVERY, DELIVERY]), MENU, [], { billSettings })).toBe(false);
+    expect(validStaffOrder(parcel('Delivery', [{ ...DELIVERY, note: 'x' }]), MENU, [], { billSettings })).toBe(false);
+  });
+  test('a charge already on the saved order stays valid after the settings change', () => {
+    const saved = parcel('Delivery', [DELIVERY]);
+    const settingsNow = { charges: { delivery: 30 } };
+    expect(validStaffOrder(saved, MENU, [], { billSettings: settingsNow, saved })).toBe(true);
+  });
+});
+
 describe('billing staff', () => {
   test('a dish added to an open table is saved', () => {
     const next = save(state({ orders: [order()] }), { orders: [order({ _mt: 200, items: [line(), roti(2)] })] });

@@ -6,7 +6,9 @@ import { requireOptionalNativeModule } from 'expo';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { buildReceiptText, toPrinterText } from './print';
+import { layoutBill, type BillLayout } from '../../../frontend/src/print/billFormat';
+import { getBillFormat, getBillSettings, toBillShop } from './billSettings';
+import { toBillOrder } from './print';
 import type { Order } from './helpers';
 
 export type PairedPrinter = { name: string; address: string; isPrinter: boolean };
@@ -16,6 +18,7 @@ type NativeBtPrinter = {
   isEnabled(): boolean;
   getPairedPrinters(): Promise<PairedPrinter[]>;
   print(address: string, data: Uint8Array): Promise<boolean>;
+  printFormattedBill?(address: string, layout: string, width: number): Promise<boolean>;
   disconnect(): Promise<boolean>;
 };
 
@@ -90,7 +93,7 @@ export function openBluetoothSettings() {
 const ESC = 0x1b;
 const GS = 0x1d;
 
-const ascii = toPrinterText;
+const ascii = (value: string) => value.replace(/[^\x20-\x7E\n]/g, '');
 
 function bytesOf(parts: (number[] | string)[]): Uint8Array {
   const out: number[] = [];
@@ -101,38 +104,15 @@ function bytesOf(parts: (number[] | string)[]): Uint8Array {
   return Uint8Array.from(out);
 }
 
-export function receiptBytes(o: Order, paper: PaperWidth): Uint8Array {
-  const width = charsFor(paper);
-  // laid out already in printer text, so each line is at most `width` characters
-  const lines = buildReceiptText(o, width, true).split('\n');
-  const name = lines.shift() || '';
-  const rest = lines;
-  const parts: (number[] | string)[] = [
-    [ESC, 0x40], // reset
-    [ESC, 0x61, 1], // centre
-    [GS, 0x21, 0x11], // double width + height
-    [ESC, 0x45, 1],
-    name.trim() + '\n',
-    [GS, 0x21, 0x00],
-    [ESC, 0x45, 0],
-    [ESC, 0x61, 0], // left (the other lines are already padded to the paper width)
-  ];
-  for (const l of rest) {
-    const bold = /^TOTAL\b/.test(l);
-    if (bold) parts.push([ESC, 0x45, 1]);
-    parts.push(l + '\n');
-    if (bold) parts.push([ESC, 0x45, 0]);
-  }
-  parts.push([ESC, 0x64, 4]); // feed so the bill clears the tear bar
-  parts.push([GS, 0x56, 0x42, 0x00]); // cut (ignored by printers without a cutter)
-  return bytesOf(parts);
+export async function printBillLayout(layout: BillLayout, address: string, paper: PaperWidth) {
+  if (!native?.printFormattedBill) throw new Error('Bluetooth printing needs the latest app version.');
+  await native.printFormattedBill(address, JSON.stringify(layout), paper === 80 ? 576 : 384);
 }
 
-export async function printOrder(o: Order, address: string, paper: PaperWidth) {
-  if (!native) throw new Error('Bluetooth printing needs the latest app version.');
-  await native.print(address, receiptBytes(o, paper));
+export async function printOrder(order: Order, address: string, paper: PaperWidth) {
+  const layout = layoutBill(toBillOrder(order), toBillShop(getBillSettings()), getBillFormat(), paper);
+  return printBillLayout(layout, address, paper);
 }
-
 export async function printTestPage(address: string, paper: PaperWidth) {
   if (!native) throw new Error('Bluetooth printing needs the latest app version.');
   const w = charsFor(paper);

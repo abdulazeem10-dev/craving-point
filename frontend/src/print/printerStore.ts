@@ -14,24 +14,32 @@ export interface SavedPrinter {
 interface PrinterState {
   /** The Bluetooth printer every bill goes to. Android app only. */
   printer: SavedPrinter | null;
+  /** Where kitchen tickets go. Empty: the bill printer. */
+  kitchenPrinter: SavedPrinter | null;
   paper: Paper;
   setPrinter: (printer: SavedPrinter | null) => void;
+  setKitchenPrinter: (printer: SavedPrinter | null) => void;
   setPaper: (paper: Paper) => void;
 }
 
-/** Each device has its own printer, so this is not part of the restaurant's shared data. */
+/** Each device has its own printers, so this is not part of the restaurant's shared data. */
 export const usePrinterStore = create<PrinterState>()(
   persist(
     (set) => ({
       printer: null,
+      kitchenPrinter: null,
       paper: 58,
       setPrinter: (printer) => set({ printer }),
+      setKitchenPrinter: (kitchenPrinter) => set({ kitchenPrinter }),
       setPaper: (paper) => set({ paper }),
     }),
     {
       name: 'alfarooq-pos/printer',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ printer: s.printer, paper: s.paper }),
+      partialize: (s) => ({ printer: s.printer, kitchenPrinter: s.kitchenPrinter, paper: s.paper }),
     },
   ),
 );
+
+/** The printer kitchen tickets go to on this device: its own, or else the bill printer. */
+export const kitchenTarget = (s: Pick<PrinterState, 'printer' | 'kitchenPrinter'>) => s.kitchenPrinter ?? s.printer;

@@ -33,4 +33,4 @@ export const categories: MenuCategory[] = CATEGORY_ORDER.map((name) => ({
   emoji: '🍽️',
 }));
 
-export const menuItems: MenuItem[] = DEFAULT_MENU;
+export const menuItems = DEFAULT_MENU;

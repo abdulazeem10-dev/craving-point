@@ -9,7 +9,7 @@ import { PaySheet, answers } from '../components/PaySheet';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Txt } from '../components/Txt';
 import { useLayout } from '../hooks/useLayout';
-import { lastCustomerFor, useCartTotal, useOrderStore, type Customer, type Payment } from '../store/orderStore';
+import { lastCustomerFor, useCartTotal, useOrderStore, type Customer, type Payment, type SplitPayment } from '../store/orderStore';
 import { colors, fonts, radius, shadow, themedStyles } from '../theme';
 import { formatRupees } from '../utils/format';
 import { isValidPhone, phoneKey } from '../utils/phone';
@@ -87,9 +87,9 @@ export default function CustomerScreen() {
     else back();
   };
 
-  const pay = (payment: Payment) => {
+  const pay = (payment: Payment, split?: SplitPayment) => {
     setPaying(false);
-    const placed = checkout(payment);
+    const placed = checkout(payment, split);
     if (placed) router.replace({ pathname: '/bill/[no]', params: { no: String(placed.no), fresh: '1' } });
   };
 

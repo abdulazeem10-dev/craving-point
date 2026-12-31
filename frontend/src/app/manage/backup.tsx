@@ -1,7 +1,7 @@
 import { withManagementLock } from '../../components/ManagementLock';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Keyboard, Linking, Platform } from 'react-native';
+import { AppState, Keyboard, Linking, Platform, Switch, View } from 'react-native';
 
 import { api, messageOf } from '../../api/client';
 import { AppButton } from '../../components/AppButton';
@@ -37,7 +37,7 @@ const when = (ms: number) => `${formatDate(ms)}, ${formatTime(ms)}`;
 /** The nightly email from the server, backup files, and restoring one. */
 function BackupScreen() {
   return (
-    <ManageScreen title="Backup" subtitle="Copies of everything, outside the server">
+    <ManageScreen title="Google Sheets & Backup" subtitle="Copies of everything, outside the server">
       <SchedulePanel />
       <EmailPanel />
       <DrivePanel />
@@ -54,6 +54,56 @@ interface DriveStatus {
   gmailReady: boolean;
   lastSentAt: string | null;
   lastError: string;
+  sheet?: { enabled: boolean; url: string; lastSentAt: string | null; lastError: string };
+}
+
+/** The daily sales sheet in the restaurant's Google Drive, one row per day. */
+function SalesSheet({ status, onStatus }: { status: DriveStatus; onStatus: (s: DriveStatus) => void }) {
+  const sheet = status.sheet ?? { enabled: false, url: '', lastSentAt: null, lastError: '' };
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const toggle = async (enabled: boolean) => {
+    setBusy(true);
+    setResult(null);
+    try {
+      onStatus(await api<DriveStatus>('/backup/drive/sheet', { method: 'PUT', token: currentToken(), body: { enabled } }));
+    } catch (e) {
+      setResult({ bad: true, text: messageOf(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const update = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      await api('/backup/drive/sheet/send-now', { method: 'POST', token: currentToken() });
+      onStatus(await api<DriveStatus>('/backup/drive', { token: currentToken() }));
+      setResult({ text: 'Sales sheet updated in your Google Drive.' });
+    } catch (e) {
+      setResult({ bad: true, text: messageOf(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const last = sheet.lastSentAt ? Date.parse(sheet.lastSentAt) : 0;
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Txt size={15} weight="semibold">Google Sheets sales sheet</Txt>
+          <Txt size={12} color={sheet.lastError ? colors.red : colors.muted}>
+            {sheet.lastError || (last ? `Updated ${when(last)}. Updated every night with the backup.` : 'One row per day: bills, sales by order type, Cash and UPI. Updated every night.')}
+          </Txt>
+        </View>
+        <Switch accessibilityLabel="Google Sheets sales sheet" value={sheet.enabled} disabled={busy}
+          onValueChange={(on) => void toggle(on)} trackColor={{ true: colors.red }} />
+      </View>
+      {result ? <Notice {...result} /> : null}
+      {sheet.enabled ? <AppButton label={busy ? 'Working…' : 'Update sales sheet now'} variant="outline" onPress={() => void update()} disabled={busy} /> : null}
+      {sheet.url ? <AppButton label="Open sales sheet" variant="light" height={44} fontSize={14} onPress={() => void Linking.openURL(sheet.url)} /> : null}
+    </>
+  );
 }
 
 function DrivePanel() {
@@ -122,6 +172,7 @@ function DrivePanel() {
         <>
           <AppButton label={status.connected ? 'Reconnect Google Drive' : 'Connect Google Drive'} variant={status.connected ? 'outline' : 'solid'} onPress={() => void connect()} disabled={busy} />
           {status.connected ? <AppButton label={busy ? 'Working…' : 'Back up to Drive now'} variant="outline" onPress={() => void send()} disabled={busy} /> : null}
+          {status.connected ? <SalesSheet status={status} onStatus={setStatus} /> : null}
         </>
       ) : null}
       <AppButton label="Refresh connection status" variant="light" height={44} fontSize={14} onPress={() => void refresh()} disabled={busy} />

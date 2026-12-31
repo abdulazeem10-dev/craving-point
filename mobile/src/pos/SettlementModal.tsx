@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { create } from 'zustand';
 import { Fonts } from '../theme';
@@ -49,6 +49,7 @@ export function billTotals(o: Order, value: number, type: BillDiscountType) {
 const METHODS = [
   { key: 'Cash', icon: '💵' },
   { key: 'UPI', icon: '📱' },
+  { key: 'Split', icon: '↔️' },
 ];
 
 export default function SettlementModal() {
@@ -58,11 +59,30 @@ export default function SettlementModal() {
   const { data, settlementOrderNo, settlementMethod, setSettlement, openSettlement, commit } = usePos(useShallow((st) => ({ data: st.data, settlementOrderNo: st.settlementOrderNo, settlementMethod: st.settlementMethod, setSettlement: st.setSettlement, openSettlement: st.openSettlement, commit: st.commit })));
   const disc = useBillDiscount();
   const [printing, setPrinting] = useState<Order | null>(null);
+  const [splitCash, setSplitCash] = useState('');
+  const [splitUpi, setSplitUpi] = useState('');
+  const [customerOpen, setCustomerOpen] = useState(false);
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
+  const [customerError, setCustomerError] = useState('');
 
   const o = settlementOrderNo ? findOrderByNo(data, settlementOrderNo) : null;
   const visible = Boolean(o);
   const close = () => openSettlement(null);
   const { total } = o ? billTotals(o, disc.orderNo === orderNoOf(o) ? disc.value : 0, disc.orderNo === orderNoOf(o) ? disc.type : 'amount') : { total: 0 };
+  const cashPart = Number(splitCash) || 0;
+  const upiPart = Number(splitUpi) || 0;
+  const splitValid = Math.abs(cashPart + upiPart - total) < 0.01;
+  const selectMethod = (method: string) => {
+    setSettlement({ method });
+    setCustomerOpen(false);
+    if (method === 'Split') {
+      const half = Math.floor(total / 2);
+      setSplitCash(String(half));
+      setSplitUpi(String(Math.round((total - half) * 100) / 100));
+    }
+  };
 
   // Confirm: take the payment, print the bill, and the counter is ready for the next order (no page after this).
   const confirm = async () => {
@@ -90,6 +110,9 @@ export default function SettlementModal() {
       order.payment = 'Paid';
       order.paymentMethod = type === 'complimentary' ? 'Cash' : method;
       order.amountPaid = type === 'complimentary' ? 0 : t.total;
+      order.paymentParts = type === 'complimentary' ? [] : method === 'Split'
+        ? [{ method: 'Cash', amount: cashPart }, { method: 'UPI', amount: upiPart }]
+        : [{ method, amount: t.total }];
       clearPayFlags(order);
       if (keepOpen) {
         order.paidOpen = true;
@@ -108,7 +131,7 @@ export default function SettlementModal() {
 
   // "Not paid": dine-in closes the bill and frees the table (it goes to Not paid on Home);
   // takeaway / delivery stay in the active orders, unpaid, until they are handed over.
-  const notPaid = async () => {
+  const notPaid = async (customer?: { name: string; phone: string; address: string }) => {
     if (!o) return;
     const no = orderNoOf(o);
     const tk = orderTypeKey(o);
@@ -121,6 +144,8 @@ export default function SettlementModal() {
         order.paid = false;
         order.payment = 'Pending';
         order.amountPaid = 0;
+        order.paymentParts = [];
+        if (customer) { order.customer = customer.name; order.customerPhone = customer.phone; order.address = customer.address; }
         clearPayFlags(order);
         order.unpaidClosed = true;
         order.posStatus = 'closed';
@@ -137,6 +162,8 @@ export default function SettlementModal() {
         order.paid = false;
         order.payment = 'Pending';
         order.amountPaid = 0;
+        order.paymentParts = [];
+        if (customer) { order.customer = customer.name; order.customerPhone = customer.phone; order.address = customer.address; }
         clearPayFlags(order);
         order.payLater = true;
       });
@@ -166,23 +193,51 @@ export default function SettlementModal() {
             <TouchableOpacity
               key={m.key}
               activeOpacity={0.9}
-              onPress={() => setSettlement({ method: m.key })}
+              onPress={() => selectMethod(m.key)}
               accessibilityRole="button"
               accessibilityLabel={m.key}
               accessibilityState={{ selected: active }}
-              style={{ borderWidth: 2, borderColor: active ? C.red : C.border, borderRadius: 14, width: 108, height: 108, gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? C.red : 'transparent' }}
+              style={{ borderWidth: 2, borderColor: active ? C.red : C.border, borderRadius: 14, width: 92, height: 92, gap: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? C.red : 'transparent' }}
             >
-              <Text style={{ fontSize: 32 }}>{m.icon}</Text>
-              <Text style={{ fontFamily: Fonts.bold, fontSize: 15, color: active ? '#fff' : C.ink }}>{m.key}</Text>
+              <Text style={{ fontSize: 27 }}>{m.icon}</Text>
+              <Text style={{ fontFamily: Fonts.bold, fontSize: 13, color: active ? '#fff' : C.ink }}>{m.key}</Text>
             </TouchableOpacity>
           );
         })}
       </View>
 
+      {settlementMethod === 'Split' ? (
+        <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.bg, gap: 8, marginBottom: 12 }}>
+          <Text style={{ fontFamily: Fonts.bold, fontSize: 13, color: C.ink }}>Split payment · total {money(total)}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}><Text style={{ fontFamily: Fonts.regular, fontSize: 12, color: C.muted }}>Cash</Text><TextInput value={splitCash} onChangeText={setSplitCash} keyboardType="decimal-pad" accessibilityLabel="Cash amount" style={{ borderWidth: 1, borderColor: C.border, borderRadius: 8, paddingHorizontal: 10, height: 42, color: C.ink, backgroundColor: C.card }} /></View>
+            <View style={{ flex: 1 }}><Text style={{ fontFamily: Fonts.regular, fontSize: 12, color: C.muted }}>UPI / online</Text><TextInput value={splitUpi} onChangeText={setSplitUpi} keyboardType="decimal-pad" accessibilityLabel="UPI amount" style={{ borderWidth: 1, borderColor: C.border, borderRadius: 8, paddingHorizontal: 10, height: 42, color: C.ink, backgroundColor: C.card }} /></View>
+          </View>
+          {!splitValid ? <Text style={{ fontFamily: Fonts.regular, fontSize: 12, color: C.red }}>Amounts must add up to {money(total)}.</Text> : null}
+        </View>
+      ) : null}
+
+      {customerOpen ? (
+        <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.bg, gap: 8, marginBottom: 12 }}>
+          <Text style={{ fontFamily: Fonts.bold, fontSize: 14, color: C.ink }}>Customer details · payment due</Text>
+          {[
+            { value: customerName, set: setCustomerName, placeholder: 'Customer name', label: 'Customer name' },
+            { value: customerPhone, set: setCustomerPhone, placeholder: 'Phone number', label: 'Customer phone number' },
+            { value: customerAddress, set: setCustomerAddress, placeholder: 'Address', label: 'Customer address' },
+          ].map((field) => <TextInput key={field.label} value={field.value} onChangeText={field.set} placeholder={field.placeholder} accessibilityLabel={field.label} keyboardType={field.label === 'Customer phone number' ? 'phone-pad' : 'default'} style={{ borderWidth: 1, borderColor: C.border, borderRadius: 8, paddingHorizontal: 10, minHeight: 42, color: C.ink, backgroundColor: C.card }} />)}
+          {customerError ? <Text style={{ fontFamily: Fonts.regular, fontSize: 12, color: C.red }}>{customerError}</Text> : null}
+          <PrimaryButton label="Save customer · payment due" onPress={() => {
+            if (customerName.trim().length < 2 || customerPhone.replace(/\D/g, '').length < 10 || customerAddress.trim().length < 3) { setCustomerError('Enter the customer name, 10-digit phone number and address.'); return; }
+            void notPaid({ name: customerName.trim(), phone: customerPhone.trim(), address: customerAddress.trim() });
+          }} />
+        </View>
+      ) : null}
+
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {o && !o.unpaidClosed && !o.payLater ? <SecondaryButton danger label="Not paid" onPress={notPaid} style={{ flex: 1, paddingHorizontal: 4 }} /> : null}
+        {o && !o.unpaidClosed && !o.payLater ? <SecondaryButton label="Customer" onPress={() => { setCustomerName(o.customer || ''); setCustomerPhone(o.customerPhone || ''); setCustomerAddress(o.address || ''); setCustomerError(''); setCustomerOpen(true); }} style={{ flex: 1, paddingHorizontal: 4 }} /> : null}
         <SecondaryButton label="Cancel" onPress={close} style={{ flex: 1, paddingHorizontal: 4 }} />
-        <PrimaryButton label="Confirm" onPress={confirm} style={{ flex: 1, paddingHorizontal: 4 }} />
+        <PrimaryButton label="Confirm" onPress={confirm} disabled={settlementMethod === 'Split' && !splitValid} style={{ flex: 1, paddingHorizontal: 4 }} />
       </View>
     </Sheet>
     <PrintSheet order={printing} onClose={() => setPrinting(null)} />

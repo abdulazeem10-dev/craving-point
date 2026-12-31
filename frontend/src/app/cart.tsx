@@ -11,7 +11,8 @@ import { PaySheet, answers } from '../components/PaySheet';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Txt } from '../components/Txt';
 import { useLayout } from '../hooks/useLayout';
-import { ORDER_TYPE_LABEL, useCartCount, useCartTotal, useOrderStore, type Payment } from '../store/orderStore';
+import { ORDER_TYPE_LABEL, useCartCharges, useCartCount, useCartTotal, useOrderStore, type Customer, type Payment, type SplitPayment } from '../store/orderStore';
+import { sendToKitchen } from '../print/kitchen';
 import { colors, radius, shadow, shadowLifted, themedStyles } from '../theme';
 import { formatRupees, plural } from '../utils/format';
 
@@ -27,6 +28,7 @@ export default function CartScreen() {
   const checkout = useOrderStore((s) => s.checkout);
   const count = useCartCount();
   const total = useCartTotal();
+  const charges = useCartCharges();
   const delivery = cartType === 'delivery';
   const [paying, setPaying] = useState(false);
 
@@ -42,10 +44,13 @@ export default function CartScreen() {
     setPaying(true);
   };
 
-  const pay = (payment: Payment) => {
+  const pay = (payment: Payment, split?: SplitPayment, customer?: Customer) => {
     setPaying(false);
-    const order = checkout(payment);
-    if (order) router.push({ pathname: '/bill/[no]', params: { no: String(order.no), fresh: '1' } });
+    const order = checkout(payment, split, customer);
+    if (!order) return;
+    // With kitchen tickets on for this order type, the kitchen gets the whole order at once.
+    void sendToKitchen(order, { auto: true });
+    router.push({ pathname: '/bill/[no]', params: { no: String(order.no), fresh: '1' } });
   };
 
   return (
@@ -102,6 +107,16 @@ export default function CartScreen() {
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
         <View style={[styles.footerInner, { maxWidth: maxContent, paddingHorizontal: gutter }]}>
+          {charges.map((c) => (
+            <View key={c.kind} style={styles.totalRow}>
+              <Txt size={13} color={colors.muted}>
+                {c.label}
+              </Txt>
+              <Txt size={15} weight="semibold" tabular>
+                {formatRupees(c.amount)}
+              </Txt>
+            </View>
+          ))}
           <View style={styles.totalRow}>
             <View>
               <Txt size={13} color={colors.muted}>
@@ -139,6 +154,13 @@ export default function CartScreen() {
           amount={total}
           reference={`BILL-${nextOrderNo}`}
           {...answers(pay, delivery ? 'Pay on delivery' : 'Not paid yet')}
+          onUnpaidCustomer={(customer) => {
+            setPaying(false);
+            const order = checkout(null, undefined, customer);
+            if (!order) return;
+            void sendToKitchen(order, { auto: true });
+            router.push({ pathname: '/bill/[no]', params: { no: String(order.no), fresh: '1' } });
+          }}
           onCancel={() => setPaying(false)}
         />
       ) : null}

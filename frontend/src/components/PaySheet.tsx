@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { api, messageOf } from '../api/client';
 import { currentToken } from '../store/authStore';
-import type { PayMethod, Payment } from '../store/orderStore';
+import type { Customer, PayMethod, Payment, SplitPayment } from '../store/orderStore';
 import { useDocStore } from '../sync/docStore';
 import { colors, radius, themedStyles } from '../theme';
 import { formatRupees } from '../utils/format';
@@ -16,6 +16,7 @@ const METHODS: { key: PayMethod; icon: IconName }[] = [
   { key: 'Cash', icon: 'cash' },
   { key: 'UPI', icon: 'phone' },
 ];
+const OPTIONS = [...METHODS, { key: 'Split' as const, icon: 'receipt' as IconName }];
 
 interface Props {
   /** "Order #21" or "Table 3". */
@@ -26,13 +27,21 @@ interface Props {
   confirmLabel?: string;
   /** Offers "Not paid": the order goes to the Not paid list. Left out where it is there already. */
   notPaid?: { label: string; onPress: () => void };
-  onPaid: (method: PayMethod) => void;
+  onUnpaidCustomer?: (customer: Customer) => void;
+  onPaid: (method: PayMethod | 'Split', split?: SplitPayment) => void;
   onCancel: () => void;
 }
 
 /** Checkout question: how does the customer pay? With UPI it shows a QR code for the exact amount. */
-export function PaySheet({ title, amount, reference, confirmLabel = 'Payment received', notPaid, onPaid, onCancel }: Props) {
-  const [method, setMethod] = useState<PayMethod>('Cash');
+export function PaySheet({ title, amount, reference, confirmLabel = 'Payment received', notPaid, onUnpaidCustomer, onPaid, onCancel }: Props) {
+  const [method, setMethod] = useState<PayMethod | 'Split'>('Cash');
+  const [cash, setCash] = useState(String(Math.floor(amount / 2)));
+  const [upi, setUpi] = useState(String(amount - Math.floor(amount / 2)));
+  const [customerMode, setCustomerMode] = useState(false);
+  const [customer, setCustomer] = useState<Customer>({ name: '', phone: '', address: '' });
+  const [customerError, setCustomerError] = useState('');
+  const split = { cash: Number(cash) || 0, upi: Number(upi) || 0 };
+  const validSplit = split.cash >= 0 && split.upi >= 0 && Math.abs(split.cash + split.upi - amount) < 0.01;
   return (
     <PopCard modal quick onDismiss={onCancel} maxWidth={400}>
       {(close) => (
@@ -52,12 +61,12 @@ export function PaySheet({ title, amount, reference, confirmLabel = 'Payment rec
           </View>
 
           <View style={styles.methods} accessibilityRole="radiogroup" accessibilityLabel="Payment method">
-            {METHODS.map((m) => {
+            {OPTIONS.map((m) => {
               const on = m.key === method;
               return (
                 <Pressable
                   key={m.key}
-                  onPress={() => setMethod(m.key)}
+                  onPress={() => { setMethod(m.key); if (m.key === 'Split') setCustomerMode(false); }}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}
                   accessibilityLabel={m.key}
@@ -73,8 +82,33 @@ export function PaySheet({ title, amount, reference, confirmLabel = 'Payment rec
           </View>
 
           {method === 'UPI' ? <UpiQr amount={amount} reference={reference} /> : null}
+          {method === 'Split' ? (
+            <View style={styles.splitBox}>
+              <Txt size={13} weight="semibold">Enter both amounts · total {formatRupees(amount)}</Txt>
+              <View style={styles.splitInputs}>
+                <View style={styles.splitField}><Txt size={12} color={colors.muted}>Cash</Txt><TextInput value={cash} onChangeText={setCash} keyboardType="decimal-pad" accessibilityLabel="Cash amount" style={styles.input} /></View>
+                <View style={styles.splitField}><Txt size={12} color={colors.muted}>UPI / online</Txt><TextInput value={upi} onChangeText={setUpi} keyboardType="decimal-pad" accessibilityLabel="UPI amount" style={styles.input} /></View>
+              </View>
+              {!validSplit ? <Txt size={12} color={colors.red}>The two amounts must add up to {formatRupees(amount)}.</Txt> : null}
+            </View>
+          ) : null}
 
-          <AppButton label={confirmLabel} onPress={() => close(() => onPaid(method))} height={54} />
+          {customerMode ? (
+            <View style={styles.splitBox}>
+              <Txt size={14} weight="semibold">Customer details · payment due</Txt>
+              <TextInput value={customer.name} onChangeText={(name) => setCustomer({ ...customer, name })} placeholder="Customer name" style={styles.input} accessibilityLabel="Customer name" />
+              <TextInput value={customer.phone} onChangeText={(phone) => setCustomer({ ...customer, phone })} placeholder="Phone number" keyboardType="phone-pad" style={styles.input} accessibilityLabel="Customer phone number" />
+              <TextInput value={customer.address} onChangeText={(address) => setCustomer({ ...customer, address })} placeholder="Address" style={styles.input} accessibilityLabel="Customer address" />
+              {customerError ? <Txt size={12} color={colors.red}>{customerError}</Txt> : null}
+              <AppButton label="Save customer · payment due" onPress={() => {
+                if (customer.name.trim().length < 2 || customer.phone.replace(/\D/g, '').length < 10 || customer.address.trim().length < 3) { setCustomerError('Enter the customer name, 10-digit phone number and address.'); return; }
+                close(() => onUnpaidCustomer?.({ name: customer.name.trim(), phone: customer.phone.trim(), address: customer.address.trim() }));
+              }} height={50} />
+            </View>
+          ) : null}
+
+          <AppButton label={confirmLabel} disabled={method === 'Split' && !validSplit} onPress={() => close(() => onPaid(method, method === 'Split' ? split : undefined))} height={54} />
+          {notPaid && onUnpaidCustomer ? <AppButton label="Customer details · not paid" variant="outline" onPress={() => setCustomerMode(true)} height={50} fontSize={15} /> : null}
           {notPaid ? <AppButton label={notPaid.label} variant="outline" onPress={() => close(notPaid.onPress)} height={50} fontSize={15} /> : null}
           <AppButton label="Cancel" variant="light" onPress={() => close(onCancel)} height={48} fontSize={15} />
         </ScrollView>
@@ -179,4 +213,8 @@ const styles = themedStyles(() => ({
     width: 190,
     height: 190,
   },
+  splitBox: { gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.bg },
+  splitInputs: { flexDirection: 'row', gap: 10 },
+  splitField: { flex: 1, gap: 4 },
+  input: { minHeight: 42, borderWidth: 1, borderColor: colors.line, borderRadius: 9, paddingHorizontal: 10, color: colors.ink, backgroundColor: colors.surface, fontSize: 14 },
 }));

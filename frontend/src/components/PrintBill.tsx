@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { messageOf } from '../api/client';
-import { hasBluetooth, printBillOn } from '../print/bluetooth';
+import { billOrder, billShop } from '../print/billData';
+import { billHtml, layoutBill, type BillFormat, type BillOrder, type BillShop } from '../print/billFormat';
+import { hasBluetooth, printBillLayoutOn } from '../print/bluetooth';
 import { printHtml } from '../print/printHtml';
 import { usePrinterStore } from '../print/printerStore';
 import type { Order } from '../store/orderStore';
@@ -12,31 +14,48 @@ import { showToast } from '../store/toastStore';
 import { colors } from '../theme';
 import { AppButton } from './AppButton';
 import { PopCard } from './PopCard';
-import { receiptHtml } from './Receipt';
 import { Txt } from './Txt';
+
+/** `copies`: 2 for a delivery with Admin → Delivery copy on. */
+type BillRequest = { order: BillOrder; shop: BillShop; format: BillFormat; copies: number };
 
 /**
  * Prints a bill. With a Bluetooth printer set up it goes straight there; otherwise (and in the browser) the print
  * dialog opens. Draw `sheet` in the screen: it says what happens on the Bluetooth printer.
+ * Nothing prints while Admin → Printing is off.
  */
 export function usePrintBill() {
-  const [bill, setBill] = useState<Order | null>(null);
-  const print = useCallback((order: Order) => {
-    if (hasBluetooth) setBill(order);
-    else void printWithDialog(order);
+  const [bill, setBill] = useState<BillRequest | null>(null);
+  const send = useCallback((request: BillRequest) => {
+    if (!useSettingsStore.getState().printing.enabled) {
+      showToast('Printing is off. Turn it on in Admin → Printing.');
+      return;
+    }
+    if (hasBluetooth) setBill(request);
+    else void printWithDialog(request);
   }, []);
-  return { print, sheet: bill ? <PrintSheet order={bill} onClose={() => setBill(null)} /> : null };
+  const printPreview = useCallback(
+    (order: BillOrder, shop: BillShop, format: BillFormat) => send({ order, shop, format, copies: 1 }),
+    [send],
+  );
+  const print = useCallback((order: Order) => {
+    const settings = useSettingsStore.getState();
+    const copies = order.type === 'delivery' && settings.printing.deliveryCopy ? 2 : 1;
+    send({ order: billOrder(order), shop: billShop(settings.restaurant), format: settings.billFormat, copies });
+  }, [send]);
+  return { print, printPreview, sheet: bill ? <PrintSheet request={bill} onClose={() => setBill(null)} /> : null };
 }
 
-async function printWithDialog(order: Order) {
+async function printWithDialog({ order, shop, format, copies }: BillRequest) {
   try {
-    await printHtml(receiptHtml(order, usePrinterStore.getState().paper));
+    const { paper } = usePrinterStore.getState();
+    await printHtml(billHtml(layoutBill(order, shop, format, paper), paper, copies));
   } catch (e) {
     showToast(messageOf(e, 'Could not open the print dialog.'));
   }
 }
 
-function PrintSheet({ order, onClose }: { order: Order; onClose: () => void }) {
+function PrintSheet({ request, onClose }: { request: BillRequest; onClose: () => void }) {
   const printer = usePrinterStore((s) => s.printer);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -49,10 +68,15 @@ function PrintSheet({ order, onClose }: { order: Order; onClose: () => void }) {
     if (!printer) return;
     let current = true;
     const { paper } = usePrinterStore.getState();
-    printBillOn(printer.address, order, useSettingsStore.getState().restaurant, paper, printer.transport).then(
+    const layout = layoutBill(request.order, request.shop, request.format, paper);
+    (async () => {
+      for (let copy = 0; copy < request.copies; copy++) {
+        await printBillLayoutOn(printer.address, layout, paper, printer.transport);
+      }
+    })().then(
       () => {
         if (!current) return;
-        showToast(`Printed on ${printer.name}`);
+        showToast(request.copies > 1 ? `Printed ${request.copies} copies on ${printer.name}` : `Printed on ${printer.name}`);
         done.current();
       },
       (e) => current && setError(messageOf(e, `Could not print on ${printer.name}.`)),
@@ -60,7 +84,7 @@ function PrintSheet({ order, onClose }: { order: Order; onClose: () => void }) {
     return () => {
       current = false;
     };
-  }, [printer, order, attempt]);
+  }, [printer, request, attempt]);
 
   const printing = printer != null && error == null;
   return (
@@ -68,7 +92,7 @@ function PrintSheet({ order, onClose }: { order: Order; onClose: () => void }) {
       {(close) => (
         <View style={{ padding: 20, gap: 12 }}>
           <Txt size={18} weight="semibold">
-            Print bill #{order.no}
+            Print bill #{request.order.no}{request.copies > 1 ? ` · ${request.copies} copies` : ''}
           </Txt>
           {printing ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
@@ -107,7 +131,7 @@ function PrintSheet({ order, onClose }: { order: Order; onClose: () => void }) {
                 onPress={() =>
                   close(() => {
                     onClose();
-                    void printWithDialog(order);
+                    void printWithDialog(request);
                   })
                 }
               />

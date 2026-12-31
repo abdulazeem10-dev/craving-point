@@ -217,8 +217,8 @@ function OrderDetailsScreen() {
                 title={`Order #${order.no}`}
                 amount={dueOf(order)}
                 reference={`BILL-${order.no}`}
-                onPaid={(method) => {
-                  setPayment(order.no, method);
+                onPaid={(method, split) => {
+                  setPayment(order.no, method, split);
                   setPaying(false);
                   showToast(`Order #${order.no} paid · ${method}`);
                 }}

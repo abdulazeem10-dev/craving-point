@@ -185,6 +185,14 @@ export default function RootLayout() {
               </Stack.Protected>
               <Stack.Protected guard={accessible && isOwner(profile)}>
                 <Stack.Screen name="manage/settings" />
+                <Stack.Screen name="manage/bill-header" />
+                <Stack.Screen name="manage/bill-format" />
+                <Stack.Screen name="manage/charges" />
+                <Stack.Screen name="manage/kitchen" />
+                <Stack.Screen name="manage/tables" />
+                <Stack.Screen name="manage/pin" />
+                <Stack.Screen name="manage/password" />
+                <Stack.Screen name="manage/idle" />
                 <Stack.Screen name="manage/backup" />
               </Stack.Protected>
               <Stack.Protected guard={accessible}>

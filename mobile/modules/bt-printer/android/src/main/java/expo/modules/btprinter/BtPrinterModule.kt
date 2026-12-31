@@ -39,6 +39,10 @@ class BtPrinterModule : Module() {
 
     Function("isEnabled") { adapter?.isEnabled == true }
 
+    AsyncFunction("printFormattedBill") { address: String, layout: String, dots: Int ->
+      val data = BillRaster.render(layout, dots)
+      printBytes(address, data)
+    }
     AsyncFunction("getPairedPrinters") {
       val bt = requireReady()
       bonded(bt).map { d ->
@@ -51,22 +55,7 @@ class BtPrinterModule : Module() {
     }
 
     AsyncFunction("print") { address: String, data: ByteArray ->
-      val bt = requireReady()
-      synchronized(lock) {
-        try {
-          write(bt, address, data)
-        } catch (first: IOException) {
-          // the printer was switched off/on or went out of range since the last bill: reconnect once
-          closeSocket()
-          try {
-            write(bt, address, data)
-          } catch (e: IOException) {
-            closeSocket()
-            throw PrinterException("ERR_PRINT", "Could not print. Check the printer is on and near the phone. (${e.message})", e)
-          }
-        }
-      }
-      true
+      printBytes(address, data)
     }
 
     AsyncFunction("disconnect") {
@@ -77,6 +66,25 @@ class BtPrinterModule : Module() {
     OnDestroy {
       synchronized(lock) { closeSocket() }
     }
+  }
+
+  private fun printBytes(address: String, data: ByteArray): Boolean {
+    val bt = requireReady()
+    synchronized(lock) {
+      try {
+        write(bt, address, data)
+      } catch (first: IOException) {
+        // the printer was switched off/on or went out of range since the last bill: reconnect once
+        closeSocket()
+        try {
+          write(bt, address, data)
+        } catch (e: IOException) {
+          closeSocket()
+          throw PrinterException("ERR_PRINT", "Could not print. Check the printer is on and near the phone. (${e.message})", e)
+        }
+      }
+    }
+    return true
   }
 
   private fun requireReady(): BluetoothAdapter {

@@ -15,8 +15,9 @@ import { AREA_LABEL, MAX_ORDERS_PER_TABLE } from '../../data/tables';
 import { useLayout } from '../../hooks/useLayout';
 import { useNow } from '../../hooks/useNow';
 import { can, useProfile } from '../../store/access';
-import { countLines, tableOrders, useOrderStore, type Payment } from '../../store/orderStore';
-import { areaOf } from '../../store/settingsStore';
+import { countLines, tableOrders, useOrderStore, type Customer, type Payment, type SplitPayment } from '../../store/orderStore';
+import { areaOf, useSettingsStore } from '../../store/settingsStore';
+import { sendToKitchen, useNewForKitchen } from '../../print/kitchen';
 import { colors, radius, shadow, shadowLifted, themedStyles } from '../../theme';
 import { formatRupees, formatSince, formatTime, plural } from '../../utils/format';
 
@@ -39,6 +40,8 @@ export default function DineOrderScreen() {
   const [paying, setPaying] = useState<{ finish: (done: boolean) => void } | null>(null);
 
   const order = orders.find((o) => o.no === orderNo);
+  const kitchenOn = useSettingsStore((s) => s.printing.kitchen.dinein);
+  const kitchenNew = useNewForKitchen(order);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/orders'));
   const home = () => router.dismissTo('/');
 
@@ -72,9 +75,9 @@ export default function DineOrderScreen() {
 
   const checkOut = () => new Promise<boolean>((finish) => setPaying({ finish }));
 
-  const pay = (payment: Payment) => {
+  const pay = (payment: Payment, split?: SplitPayment, customer?: Customer) => {
     setLeaving(true);
-    const billed = billOrder(order.no, payment);
+    const billed = billOrder(order.no, payment, split, customer);
     paying?.finish(billed != null);
     setPaying(null);
     if (billed) router.replace({ pathname: '/bill/[no]', params: { no: String(billed.no), fresh: '1' } });
@@ -182,6 +185,7 @@ export default function DineOrderScreen() {
           amount={order.total}
           reference={`BILL-${order.no}`}
           {...answers(pay, 'Not paid')}
+          onUnpaidCustomer={(customer) => pay(null, undefined, customer)}
           onCancel={() => {
             paying.finish(false);
             setPaying(null);
@@ -196,13 +200,30 @@ export default function DineOrderScreen() {
       {!empty ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
           <View style={[styles.footerInner, { maxWidth: maxContent, paddingHorizontal: gutter }]}>
-            {bills ? <AppButton
-              label="Add more"
-              variant="outline"
-              onPress={addMore}
-              height={isTablet ? 58 : 52}
-              left={<Icon name="plus" size={20} color={colors.red} strokeWidth={2.4} />}
-            /> : null}
+            {bills ? (
+              <View style={styles.actions}>
+                <AppButton
+                  label="Add more"
+                  variant="outline"
+                  onPress={addMore}
+                  height={isTablet ? 58 : 52}
+                  left={<Icon name="plus" size={20} color={colors.red} strokeWidth={2.4} />}
+                  style={styles.flex}
+                />
+                {kitchenOn ? (
+                  <AppButton
+                    label={kitchenNew ? `Send to kitchen · ${kitchenNew}` : 'Kitchen has all'}
+                    variant={kitchenNew ? 'solid' : 'light'}
+                    disabled={!kitchenNew}
+                    onPress={() => void sendToKitchen(order)}
+                    height={isTablet ? 58 : 52}
+                    fontSize={15}
+                    left={<Icon name="receipt" size={20} color={kitchenNew ? '#FFFFFF' : colors.muted} />}
+                    style={styles.flex}
+                  />
+                ) : null}
+              </View>
+            ) : null}
             {order.charges.map((c) => (
               <View key={c.label} style={styles.totalRow}>
                 <Txt size={13} color={colors.muted}>
@@ -306,5 +327,12 @@ const styles = themedStyles(() => ({
   },
   full: {
     paddingVertical: 8,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  flex: {
+    flex: 1,
   },
 }));

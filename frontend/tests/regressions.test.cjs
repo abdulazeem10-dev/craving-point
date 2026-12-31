@@ -44,11 +44,41 @@ const { isValidPhone } = require('../src/utils/phone');
 const { toRestaurant } = require('../src/sync/convert');
 const { createBackup } = require('../src/utils/backup');
 const { receiptLogoRaster, receiptWatermarkPath, watermarkOpacity } = require('../src/print/receiptLogo');
+const { billHtml, billItems, billSample, layoutBill, readBillFormat } = require('../src/print/billFormat');
 const { buildReport } = require('../src/utils/report');
 const { useIdleStore, checkIdle, recordActivity, resumeActivity, lockSystem } = require('../src/store/idleStore');
 const { foodImageUri } = require('../src/utils/foodImage');
 const { pickedImageSource } = require('../src/utils/photoSource');
 Module._load = loadModule;
+
+test('bill formats keep portions, add-on quantities, amounts and optional details consistent', () => {
+  const items = billItems([
+    { qty: 1, name: 'C. Fried Rice', size: 'Half', unitPrice: 200, addOns: [{ name: 'Double Chicken', price: 60 }, { name: 'Cheese', price: 30 }] },
+    { qty: 1, name: 'C. Fried Rice (Half)', size: '', unitPrice: 170, addOns: [{ name: 'Double Chicken', price: 60 }] },
+  ]);
+  assert.deepEqual(items, [
+    { label: '2 Half C. Fried Rice', amount: 220 },
+    { label: '+ 2 Double Chicken', amount: 120, indent: true },
+    { label: '+ 1 Cheese', amount: 30, indent: true },
+  ]);
+  const shop = { name: 'Al Farook', subtitle: 'Restaurant', address: 'Shop No. 7', phone: '98200 00000', gst: '27ABCDE1234F1Z5' };
+  const order = { ...billSample, items, total: 370, type: 'Delivery', payment: 'Not paid' };
+  for (const paper of [58, 80]) {
+    const standard = layoutBill(order, shop, readBillFormat({}), paper);
+    const compact = layoutBill(order, shop, readBillFormat({ look: 'Compact' }), paper);
+    const large = layoutBill(order, shop, readBillFormat({ look: 'Large' }), paper);
+    assert.ok(compact.height < standard.height && standard.height < large.height);
+    const html = billHtml(layoutBill(order, shop, readBillFormat({
+      look: 'Large', showType: false, showAddress: true, showPhone: true, showGst: true, lastLine: 'Thanks & see you',
+    }), paper), paper);
+    assert.match(html, /2 HALF C\. FRIED RICE/);
+    assert.match(html, /NOT PAID/);
+    assert.match(html, /Phone: 98200 00000/);
+    assert.match(html, /GSTIN: 27ABCDE1234F1Z5/);
+    assert.match(html, /Thanks &amp; see you/);
+    assert.doesNotMatch(html, /DELIVERY/);
+  }
+});
 
 const token = (claims) => 'header.' + Buffer.from(JSON.stringify({
   exp: Math.floor(Date.now() / 1000) + 3600, restaurantId: 'restaurant-1', ...claims,

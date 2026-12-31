@@ -74,8 +74,8 @@ function UnpaidScreen() {
           title={`Order #${paying.no}`}
           amount={dueOf(paying)}
           reference={`BILL-${paying.no}`}
-          onPaid={(method) => {
-            setPayment(paying.no, method);
+          onPaid={(method, split) => {
+            setPayment(paying.no, method, split);
             showToast(`Order #${paying.no} paid · ${method}`);
             setPaying(null);
           }}

@@ -433,8 +433,10 @@ export function newOrder(input: {
   seat?: number;
   customer?: Customer | null;
   acCharge?: AcCharge | null;
+  /** Delivery and packaging charges (`print/printSettings.ts`, chargeLines). */
+  extraCharges?: Charge[];
 }): ServerOrder {
-  const { no, uid, type, items, table, seat, customer, acCharge } = input;
+  const { no, uid, type, items, table, seat, customer, acCharge, extraCharges } = input;
   const dine = type === 'dinein';
   return withItems(
     {
@@ -460,6 +462,7 @@ export function newOrder(input: {
       createdAt: new Date().toISOString(),
       closedAt: null,
       ...(acCharge && acCharge.value > 0 ? { acCharge } : null),
+      ...(extraCharges?.length ? { extraCharges } : null),
     },
     items,
   );

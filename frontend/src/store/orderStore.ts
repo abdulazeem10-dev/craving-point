@@ -1,5 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useMemo } from 'react';
 import { create } from 'zustand';
+
+import { chargeLines } from '../print/printSettings';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { SizeKey, StyleKey, VariantKey } from '../data/menu';
@@ -119,7 +122,8 @@ export type NewLine = Omit<CartLine, 'key' | 'qty'>;
 
 /** How the customer pays. Null = not paid yet: the order goes to the Not paid list. */
 export type PayMethod = 'Cash' | 'UPI';
-export type Payment = PayMethod | null;
+export type Payment = PayMethod | 'Split' | null;
+export type SplitPayment = { cash: number; upi: number };
 
 export type ResumeResult = 'ok' | 'table-full' | 'table-removed' | 'missing';
 
@@ -159,7 +163,7 @@ interface OrderState {
    * Saves the cart as an active takeaway or delivery order and empties the cart.
    * A delivery needs its customer first: returns null without one.
    */
-  checkout: (payment: Payment) => Order | null;
+  checkout: (payment: Payment, split?: SplitPayment, customer?: Customer) => Order | null;
   /** Corrects a delivery's customer details after checkout. */
   setOrderCustomer: (no: number, customer: Customer) => void;
 
@@ -174,12 +178,12 @@ interface OrderState {
    */
   cancelOrder: (no: number) => void;
   /** Dine-in checkout: closes the order, paid or not, frees its table and returns it for the bill. */
-  billOrder: (no: number, payment: Payment) => Order | null;
+  billOrder: (no: number, payment: Payment, split?: SplitPayment, customer?: Customer) => Order | null;
 
   // Active / closed
-  setPayment: (no: number, payment: Payment) => void;
+  setPayment: (no: number, payment: Payment, split?: SplitPayment) => void;
   /** Takeaway handed over, or delivery delivered. `payment` also records the money as collected. */
-  completeOrder: (no: number, payment?: PayMethod) => void;
+  completeOrder: (no: number, payment?: Payment, split?: SplitPayment) => void;
   resumeOrder: (no: number) => ResumeResult;
   /** Payments page: money received in full, in part, or split over Cash and UPI. */
   recordPayment: (no: number, tenders: Tender[]) => void;
@@ -351,7 +355,7 @@ export const useOrderStore = create<OrderState>()(
 
         changeQty: (key, delta) => set((s) => ({ cart: bumpQty(s.cart, key, delta) })),
 
-        checkout: (payment) => {
+        checkout: (payment, split, customer) => {
           if (!may('billing')) return null;
           const { cart, cartType, cartCustomer } = get();
           if (cart.length === 0) return null;
@@ -363,9 +367,14 @@ export const useOrderStore = create<OrderState>()(
             uid: newUid(),
             type: cartType,
             items: cart.map((l) => fromLine(l, l.qty, dishOf(data, l.itemId))),
-            customer: cartType === 'delivery' ? cartCustomer : null,
+            customer: customer ?? (cartType === 'delivery' ? cartCustomer : null),
+            // Copied onto the order, so a later change in Admin does not change this bill.
+            extraCharges: chargeLines(cartType, useSettingsStore.getState().charges),
           });
-          addOrder(paidAs(order, payment), no);
+          const settled = payment === 'Split' && split
+            ? addPayment(order, [{ method: 'UPI', amount: split.upi }, { method: 'Cash', amount: split.cash }])
+            : paidAs(order, payment);
+          addOrder(settled, no);
           set({ cart: [], cartCustomer: null });
           return find(no) ?? null;
         },
@@ -418,20 +427,31 @@ export const useOrderStore = create<OrderState>()(
           saveOrder(no, cancel);
         },
 
-        billOrder: (no, payment) => {
+        billOrder: (no, payment, split, customer) => {
           if (!may('billing')) return null;
           const order = find(no);
           if (!order || order.lines.length === 0) return null;
-          saveOrder(no, (o) => close(paidAs(o, payment)));
+          saveOrder(no, (o) => {
+            const withCustomer = customer ? { ...o, customer: customer.name, customerPhone: customer.phone, address: customer.address } : o;
+            return close(payment === 'Split' && split
+              ? addPayment(withCustomer, [{ method: 'UPI', amount: split.upi }, { method: 'Cash', amount: split.cash }])
+              : paidAs(withCustomer, payment));
+          });
           return find(no) ?? null;
         },
 
-        setPayment: (no, payment) => {
-          if (may('billing', 'payments')) saveOrder(no, (o) => paidAs(o, payment));
+        setPayment: (no, payment, split) => {
+          if (may('billing', 'payments')) saveOrder(no, (o) => payment === 'Split' && split
+            ? addPayment(o, [{ method: 'UPI', amount: split.upi }, { method: 'Cash', amount: split.cash }])
+            : paidAs(o, payment));
         },
 
-        completeOrder: (no, payment) => {
-          if (may('billing', 'orders')) saveOrder(no, (o) => close(payment && may('billing', 'payments') ? setPaid(o, payment) : o));
+        completeOrder: (no, payment, split) => {
+          if (may('billing', 'orders')) saveOrder(no, (o) => close(payment && may('billing', 'payments')
+            ? payment === 'Split' && split
+              ? addPayment(o, [{ method: 'UPI', amount: split.upi }, { method: 'Cash', amount: split.cash }])
+              : setPaid(o, payment)
+            : o));
         },
 
         resumeOrder: (no) => {
@@ -489,7 +509,19 @@ useDocStore.subscribe((s, before) => {
 
 /* Selectors that return plain numbers, so components only re-render when the value changes. */
 export const useCartCount = () => useOrderStore((s) => countLines(s.cart));
-export const useCartTotal = () => useOrderStore((s) => sumLines(s.cart));
+/** Delivery and packaging charges the cart will get at checkout. None while it is empty. */
+export function useCartCharges() {
+  const charges = useSettingsStore((s) => s.charges);
+  const type = useOrderStore((s) => s.cartType);
+  const empty = useOrderStore((s) => s.cart.length === 0);
+  return useMemo(() => (empty ? [] : chargeLines(type, charges)), [empty, type, charges]);
+}
+/** What the cart will cost at checkout, its charges included. */
+export function useCartTotal() {
+  const items = useOrderStore((s) => sumLines(s.cart));
+  const charges = useCartCharges();
+  return items + charges.reduce((sum, c) => sum + c.amount, 0);
+}
 export const useBusyTableCount = () => useOrderStore((s) => busyTables(s.orders).size);
 /** Orders completed today (closed, not cancelled), across Dine In, Takeaway and Delivery. */
 export const useClosedTodayCount = (now: number) =>

@@ -163,4 +163,37 @@ async function latest(token, restaurantId) {
   return result;
 }
 
-module.exports = { config, authorization, sha256, sealToken, openToken, exchange, accessToken, uploadBackup, latest, gmailAccount, sendGmail, GMAIL_SEND, DRIVE_SCOPE: SCOPE };
+const SHEET = 'application/vnd.google-apps.spreadsheet';
+const sheetUrl = id => `https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/edit`;
+
+/**
+ * Writes the sales sheet: the CSV replaces the content of the restaurant's sheet, which Google keeps as a Google
+ * Sheet. The first time, the sheet is made in the backup folder. Returns its file id.
+ */
+async function uploadSalesSheet(token, restaurantId, restaurantName, csv) {
+  const [existing] = await files(token, restaurantId, 'sales-sheet');
+  if (existing?.id) {
+    const result = await (await request(`${UPLOAD}/${encodeURIComponent(existing.id)}?uploadType=media&fields=id`, token, {
+      method: 'PATCH', headers: { 'Content-Type': 'text/csv; charset=utf-8' }, body: csv,
+    })).json();
+    if (!result.id) throw Error('Google Drive did not confirm the sales sheet.');
+    return result.id;
+  }
+  const parent = await folder(token, restaurantId);
+  const boundary = `pos-${crypto.randomBytes(12).toString('hex')}`;
+  const metadata = {
+    name: `${String(restaurantName || 'Restaurant').slice(0, 60)} – daily sales`, mimeType: SHEET, parents: [parent],
+    appProperties: { posRestaurant: tenant(restaurantId), posKind: 'sales-sheet' },
+  };
+  const body = [
+    `--${boundary}`, 'Content-Type: application/json; charset=UTF-8', '', JSON.stringify(metadata),
+    `--${boundary}`, 'Content-Type: text/csv; charset=UTF-8', '', csv, `--${boundary}--`, '',
+  ].join('\r\n');
+  const result = await (await request(`${UPLOAD}?uploadType=multipart&fields=id`, token, {
+    method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
+  })).json();
+  if (!result.id) throw Error('Google Drive did not create the sales sheet.');
+  return result.id;
+}
+
+module.exports = { uploadSalesSheet, sheetUrl, config, authorization, sha256, sealToken, openToken, exchange, accessToken, uploadBackup, latest, gmailAccount, sendGmail, GMAIL_SEND, DRIVE_SCOPE: SCOPE };

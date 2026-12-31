@@ -81,7 +81,7 @@ const validState = (o) =>
   String(o.table || '').length <= 100;
 
 /** The order with the fields this person may change. A field the device removed is removed. */
-function changedOrder(old, incoming, permissions, menu, inventory, tableSetup) {
+function changedOrder(old, incoming, permissions, menu, inventory, tableSetup, billSettings) {
   const billing = permissions.includes('billing');
   const fields = [
     ...(billing ? BILL_FIELDS : []),
@@ -103,7 +103,7 @@ function changedOrder(old, incoming, permissions, menu, inventory, tableSetup) {
   const billChanged = BILL_FIELDS.some((f) => !same(old[f], next[f]));
   if (billChanged && !isEmpty(next)) {
     next = withCost(next, menu, inventory);
-    if (!validStaffOrder(next, menu, inventory, { tableSetup, saved: old })) {
+    if (!validStaffOrder(next, menu, inventory, { tableSetup, saved: old, billSettings })) {
       throw refuse('The order price or totals do not match the current menu. Reopen the bill and try again.');
     }
   } else if (isEmpty(next)) {
@@ -172,7 +172,7 @@ function applyStaffSave(old, incoming, permissions) {
       continue;
     }
     const newer = (Number(inc._mt) || 0) > (Number(o._mt) || 0);
-    orders.push(newer ? changedOrder(o, inc, p, menu, inventory, old.tableSetup) : o);
+    orders.push(newer ? changedOrder(o, inc, p, menu, inventory, old.tableSetup, old.billSettings) : o);
   }
 
   if (p.includes('billing')) {
@@ -182,7 +182,7 @@ function applyStaffSave(old, incoming, permissions) {
       if (!x.id || ids.has(x.id)) throw refuse('Order IDs must be unique.');
       ids.add(x.id);
       const order = x._mt === undefined ? x : withCost(x, menu, inventory);
-      if (!validState(order) || !validStaffOrder(order, menu, inventory, { tableSetup: old.tableSetup })) {
+      if (!validState(order) || !validStaffOrder(order, menu, inventory, { tableSetup: old.tableSetup, billSettings: old.billSettings })) {
         throw refuse('The order price or totals do not match the current menu. Reopen the bill and try again.');
       }
       orders.push(order);

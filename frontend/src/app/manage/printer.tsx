@@ -11,7 +11,10 @@ import { findDevices, hasBluetooth, hasNetworkPrinter, openBluetoothSettings, pr
 import { TextField } from '../../components/manage/TextField';
 import { printHtml } from '../../print/printHtml';
 import { usePrinterStore, type Paper } from '../../print/printerStore';
+import { isOwner, useProfile } from '../../store/access';
+import { useSettingsStore } from '../../store/settingsStore';
 import { colors, radius, themedStyles } from '../../theme';
+import { router } from 'expo-router';
 
 const PAPERS: Paper[] = [58, 80];
 
@@ -25,7 +28,7 @@ function PrinterScreen() {
   const paper = usePrinterStore((s) => s.paper);
   const setPaper = usePrinterStore((s) => s.setPaper);
   return (
-    <ManageScreen title="Printer" subtitle="For this device">
+    <ManageScreen title="Devices" subtitle="Bill and kitchen printers of this device">
       <Panel title="Paper width" note="Printed on the roll's box. Most small receipt printers use 58 mm.">
         <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Paper width">
           {PAPERS.map((p) => (
@@ -47,6 +50,7 @@ function PrinterScreen() {
           <AppButton label="Wi-Fi" variant={mode === 'wifi' ? 'solid' : 'outline'} onPress={() => setMode('wifi')} style={styles.flex} />
         </View> : null}
       </Panel>
+      <KitchenPrinterRow />
       {mode === 'bluetooth' ? hasBluetooth ? <BluetoothPanel paper={paper} /> :
         <Panel title="Bluetooth printer"><Txt size={14} color={colors.muted}>Direct Bluetooth printing requires the Android app. Pair the printer in Android Bluetooth settings, then select it in the app.</Txt></Panel> : null}
       {mode === 'wifi' ? hasNetworkPrinter ? <>
@@ -58,6 +62,20 @@ function PrinterScreen() {
         <Txt size={13} color={colors.muted}>The browser or phone controls printer selection. Direct Wi-Fi setup is available in the Android app for ESC/POS printers.</Txt>
       </Panel> : null}
     </ManageScreen>
+  );
+}
+
+/** Where kitchen tickets go. Chosen in Admin → Kitchen tickets, which only the owner opens. */
+function KitchenPrinterRow() {
+  const kitchenOn = useSettingsStore((s) => Object.values(s.printing.kitchen).some(Boolean));
+  const kitchenPrinter = usePrinterStore((s) => s.kitchenPrinter);
+  const owner = isOwner(useProfile());
+  if (!kitchenOn) return null;
+  return (
+    <Panel title="Kitchen printer" note="Kitchen tickets print here.">
+      <Txt size={15} weight="semibold">{kitchenPrinter ? kitchenPrinter.name : 'Same as the bill printer'}</Txt>
+      {owner ? <AppButton label="Choose kitchen printer" variant="outline" onPress={() => router.push('/manage/kitchen')} /> : null}
+    </Panel>
   );
 }
 

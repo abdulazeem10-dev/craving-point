@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
+import * as Print from 'expo-print';
+import { billHtml, layoutBill, type BillFormat, type BillOrder, type BillShop } from '../../../frontend/src/print/billFormat';
+import { getBillFormat, getBillSettings, toBillShop } from './billSettings';
+import { toBillOrder } from './print';
 import { Fonts } from '../theme';
 import { usePos } from './store';
 import { usePosTheme } from './theme';
 import { Sheet, PrimaryButton } from './ui';
 import { orderNoOf, type Order } from './helpers';
-import { BT_PRINTING, ensureBtPermission, openBluetoothSettings, printOrder, readPrinters, usePrinterPrefs, type BtState, type PairedPrinter } from './btPrinter';
+import { BT_PRINTING, ensureBtPermission, openBluetoothSettings, printBillLayout, printOrder, readPrinters, usePrinterPrefs, type BtState, type PairedPrinter } from './btPrinter';
 
 // "Print bill". When a printer is already set up (Settings -> Printer), the bill goes straight to it:
 // no questions asked. The printer list only shows when no printer is set yet, or the saved one failed.
 // Pairing and paper width live in Settings -> Printer.
-export function PrintSheet({ order, onClose }: { order: Order | null; onClose: () => void }) {
+type Preview = { order: BillOrder; shop: BillShop; format: BillFormat };
+
+export function PrintSheet({ order, preview, onClose }: { order: Order | null; preview?: Preview | null; onClose: () => void }) {
   const C = usePosTheme();
   const { printer: saved, setPrinter } = usePrinterPrefs();
   const [mode, setMode] = useState<'auto' | 'pick'>('pick');
@@ -21,10 +27,11 @@ export function PrintSheet({ order, onClose }: { order: Order | null; onClose: (
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+  const activeMode = saved ? mode : 'pick';
 
   // start fresh every time the sheet opens (adjusted during render, not in an effect)
-  const visible = Boolean(order);
+  const visible = Boolean(order || preview);
   const [wasVisible, setWasVisible] = useState(false);
   if (visible !== wasVisible) {
     setWasVisible(visible);
@@ -52,15 +59,11 @@ export function PrintSheet({ order, onClose }: { order: Order | null; onClose: (
 
   // Saved printer: print right away.
   useEffect(() => {
-    if (!order || mode !== 'auto') return;
-    const target = usePrinterPrefs.getState().printer;
-    if (!target) {
-      setMode('pick');
-      return;
-    }
+    if ((!order && !preview) || activeMode !== 'auto' || !saved) return;
+    const target = saved;
     let alive = true;
     const { paper } = usePrinterPrefs.getState();
-    printOrder(order, target.address, paper)
+    (preview ? printBillLayout(layoutBill(preview.order, preview.shop, preview.format, paper), target.address, paper) : printOrder(order!, target.address, paper))
       .then(() => {
         if (!alive) return;
         usePos.getState().showToast(`Printed on ${target.name}`);
@@ -74,11 +77,11 @@ export function PrintSheet({ order, onClose }: { order: Order | null; onClose: (
     return () => {
       alive = false;
     };
-  }, [order, mode]);
+  }, [order, preview, activeMode, saved]);
 
   // No saved printer (or it failed): list the paired printers.
   useEffect(() => {
-    if (!visible || mode !== 'pick') return;
+    if (!visible || activeMode !== 'pick') return;
     let alive = true;
     const refresh = () => readPrinters().then((r) => alive && apply(r));
     refresh();
@@ -90,16 +93,18 @@ export function PrintSheet({ order, onClose }: { order: Order | null; onClose: (
       alive = false;
       sub.remove();
     };
-  }, [visible, mode, apply]);
+  }, [visible, activeMode, apply]);
 
   const chosen = printers.find((p) => p.address === selected) || null;
 
   const print = async () => {
-    if (!order || !chosen) return;
+    if ((!order && !preview) || !chosen) return;
     setBusy(true);
     setError('');
     try {
-      await printOrder(order, chosen.address, usePrinterPrefs.getState().paper);
+      const { paper } = usePrinterPrefs.getState();
+      if (preview) await printBillLayout(layoutBill(preview.order, preview.shop, preview.format, paper), chosen.address, paper);
+      else await printOrder(order!, chosen.address, paper);
       setPrinter({ address: chosen.address, name: chosen.name });
       usePos.getState().showToast(`Printed on ${chosen.name}`);
       onClose();
@@ -107,6 +112,18 @@ export function PrintSheet({ order, onClose }: { order: Order | null; onClose: (
       setError(e?.message || 'Could not print.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const printSystem = async () => {
+    const { paper } = usePrinterPrefs.getState();
+    const bill = preview ?? (order ? { order: toBillOrder(order), shop: toBillShop(getBillSettings()), format: getBillFormat() } : null);
+    if (!bill) return;
+    try {
+      await Print.printAsync({ html: billHtml(layoutBill(bill.order, bill.shop, bill.format, paper), paper) });
+      onClose();
+    } catch (e: any) {
+      setError(e?.message || 'Could not open the print dialog.');
     }
   };
 
@@ -128,7 +145,7 @@ export function PrintSheet({ order, onClose }: { order: Order | null; onClose: (
   );
 
   let body;
-  if (mode === 'auto') {
+  if (activeMode === 'auto') {
     body = (
       <View style={{ alignItems: 'center', paddingVertical: 28 }}>
         <ActivityIndicator color={C.red} />
@@ -203,10 +220,11 @@ export function PrintSheet({ order, onClose }: { order: Order | null; onClose: (
   }
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={order ? `Print bill #${orderNoOf(order)}` : 'Print bill'}>
+    <Sheet visible={visible} onClose={onClose} title={preview ? 'Test bill' : order ? `Print bill #${orderNoOf(order)}` : 'Print bill'}>
       {body}
-      {mode === 'pick' && error ? <Text style={{ fontFamily: Fonts.medium, fontSize: 12.5, color: C.red, marginBottom: 10 }}>{error}</Text> : null}
-      {mode === 'pick' && state === 'ready' && printers.length ? (
+      {activeMode === 'pick' ? <PrimaryButton label="Other printer or PDF" onPress={() => void printSystem()} /> : null}
+      {activeMode === 'pick' && error ? <Text style={{ fontFamily: Fonts.medium, fontSize: 12.5, color: C.red, marginBottom: 10 }}>{error}</Text> : null}
+      {activeMode === 'pick' && state === 'ready' && printers.length ? (
         <PrimaryButton label={busy ? 'Printing…' : chosen ? `Print on ${chosen.name}` : 'Choose a printer'} onPress={print} disabled={busy || !chosen} style={{ marginBottom: 8 }} />
       ) : null}
     </Sheet>

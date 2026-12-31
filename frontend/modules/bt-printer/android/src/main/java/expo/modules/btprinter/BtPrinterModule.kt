@@ -46,6 +46,10 @@ class BtPrinterModule : Module() {
 
     Function("isEnabled") { adapter?.isEnabled == true }
 
+    AsyncFunction("printFormattedBill") { address: String, layout: String, dots: Int, wifi: Boolean ->
+      val data = BillRaster.render(layout, dots)
+      if (wifi) printNetwork(address, data) else printBytes(address, data)
+    }
     AsyncFunction("getPairedPrinters") {
       val bt = requireReady()
       bonded(bt).map { d ->

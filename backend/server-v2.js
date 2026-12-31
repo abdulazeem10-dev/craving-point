@@ -26,6 +26,7 @@ const { applyStaffSave, staffView } = require('./lib/staffSave');
 const subscription = require('./lib/subscription');
 const autoBackup = require('./lib/autoBackup');
 const driveBackup = require('./lib/driveBackup');
+const salesSheet = require('./lib/salesSheet');
 const { catalogSources, applyCatalogLinks } = require('./lib/catalogPhotos');
 const { GENERATED_MENU_PHOTOS, applyGeneratedPhotoAliases } = require('./lib/generatedMenuPhotos');
 const path = require('path');
@@ -1825,13 +1826,37 @@ const backupStatus = (r, connection) => ({
 });
 const driveConfig = () => driveBackup.config();
 const connectionFor = restaurantId => driveConnections.findOne({ _id: restaurantId });
-const driveStatus = connection => ({
+const driveStatus = (connection, restaurant) => ({
   serverReady: Boolean(driveConfig()),
   connected: Boolean(connection?.refreshToken),
   gmailReady: Boolean(connection?.gmailSend && connection?.email),
   lastSentAt: connection?.lastBackupAt || null,
   lastError: connection?.lastError || '',
+  sheet: {
+    enabled: Boolean(restaurant?.salesSheet),
+    url: connection?.sheetFileId ? driveBackup.sheetUrl(connection.sheetFileId) : '',
+    lastSentAt: connection?.lastSheetAt || null,
+    lastError: connection?.sheetError || '',
+  },
 });
+/** Writes the daily sales sheet to the restaurant's Google Drive. */
+async function sendSalesSheet(restaurant, connection, snapshot) {
+  const st = snapshot ?? await states.findOne({ restaurantId: restaurant.id });
+  try {
+    const token = await tokenForDrive(connection);
+    const id = await driveBackup.uploadSalesSheet(token, restaurant.id, restaurant.name, salesSheet.salesCsv(st?.data ?? initialState));
+    const now = new Date();
+    await driveConnections.updateOne({ _id: restaurant.id, refreshToken: connection.refreshToken }, {
+      $set: { sheetFileId: id, lastSheetAt: now, sheetError: '' },
+    });
+    return { sentAt: now.toISOString(), url: driveBackup.sheetUrl(id) };
+  } catch (e) {
+    await driveConnections.updateOne({ _id: restaurant.id, refreshToken: connection.refreshToken }, {
+      $set: { sheetError: String(e.message || 'The sales sheet could not be saved.').slice(0, 200) },
+    });
+    throw Object.assign(Error('The sales sheet could not be saved. ' + e.message), { status: e.status || 502 });
+  }
+}
 async function tokenForDrive(connection) {
   const cfg = driveConfig();
   if (!cfg || !connection?.refreshToken) throw Object.assign(Error('Connect your Google Drive in Backup settings first.'), { status: 400 });
@@ -1858,7 +1883,22 @@ async function sendBackupDrive(restaurant, connection, snapshot) {
   }
 }
 app.get('/api/backup/drive', auth, requireRole('restaurant_admin'), restaurantAccess, requireManagementUnlock, asyncRoute(async (req, res) => {
-  res.json(driveStatus(await connectionFor(req.user.restaurantId)));
+  const [connection, restaurant] = await Promise.all([connectionFor(req.user.restaurantId), restaurants.findOne({ id: req.user.restaurantId })]);
+  res.json(driveStatus(connection, restaurant));
+}));
+app.put('/api/backup/drive/sheet', auth, requireRole('restaurant_admin'), restaurantAccess, requireManagementUnlock, asyncRoute(async (req, res) => {
+  if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({ error: 'Say whether the sales sheet is on or off.' });
+  await restaurants.updateOne({ id: req.user.restaurantId }, { $set: { salesSheet: req.body.enabled } });
+  const [connection, restaurant] = await Promise.all([connectionFor(req.user.restaurantId), restaurants.findOne({ id: req.user.restaurantId })]);
+  res.json(driveStatus(connection, restaurant));
+}));
+app.post('/api/backup/drive/sheet/send-now', auth, requireRole('restaurant_admin'), restaurantAccess, requireManagementUnlock, tenantThrottle('drive-sheet', 12, 60 * 60000), asyncRoute(async (req, res) => {
+  const restaurant = await restaurants.findOne({ id: req.user.restaurantId });
+  const connection = await connectionFor(req.user.restaurantId);
+  if (!connection?.refreshToken) return res.status(400).json({ error: 'Connect Google Drive first.' });
+  try {
+    res.json(await sendSalesSheet(restaurant, connection));
+  } catch (e) { sendError(res, e); }
 }));
 app.post('/api/backup/drive/connect', auth, requireRole('restaurant_admin'), restaurantAccess, requireManagementUnlock, tenantThrottle('drive-connect', 10, 600000), asyncRoute(async (req, res) => {
   const cfg = driveConfig();
@@ -2048,6 +2088,11 @@ async function runDailyBackups() {
             await driveConnections.updateOne({ _id: r.id }, { $set: { lastScheduledDriveAt: new Date() } });
           }
           catch (e) { console.error('Daily Drive backup failed for', r.id, e.message); }
+        }
+        const sheetAt = connection?.lastSheetAt ? new Date(connection.lastSheetAt) : null;
+        if (driveReady && r.salesSheet && !(sheetAt && sheetAt >= window.scheduledAt)) {
+          try { await sendSalesSheet(r, connection, snapshot); }
+          catch (e) { console.error('Daily sales sheet failed for', r.id, e.message); }
         }
         if (shouldArchive && mailDone && driveDone) {
           await autoBackup.archiveVerifiedSnapshot(states, restaurants, r.id, snapshot, today, rev, rev);

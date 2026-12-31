@@ -1,11 +1,9 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Linking, PermissionsAndroid, Platform, type Permission } from 'react-native';
 
-import type { RestaurantDetails } from '../data/menu';
-import type { Order } from '../store/orderStore';
 import type { Paper } from './printerStore';
-import { hasReceiptLogo, receiptLogoRaster } from './receiptLogo';
-import { printable, receiptText } from './receiptText';
+import type { BillLayout } from './billFormat';
+import { printable } from './receiptText';
 
 /* ------------------------------------------------------------------
  * Bluetooth thermal printers, through the small native module in
@@ -24,8 +22,7 @@ interface NativePrinter {
   getPairedPrinters(): Promise<PairedDevice[]>;
   print(address: string, data: Uint8Array): Promise<boolean>;
   printNetwork?(address: string, data: Uint8Array): Promise<boolean>;
-  printNetworkWatermarkedBill?(address: string, title: string, lines: string[], logo: Uint8Array, width: number): Promise<boolean>;
-  printWatermarkedBill(address: string, title: string, lines: string[], logo: Uint8Array, width: number): Promise<boolean>;
+  printFormattedBill?(address: string, layout: string, width: number, wifi: boolean): Promise<boolean>;
 }
 
 const native = Platform.OS === 'android' ? requireOptionalNativeModule<NativePrinter>('AlfarooqBtPrinter') : null;
@@ -66,37 +63,15 @@ export const openBluetoothSettings = () =>
 /* ---------- ESC/POS, the language of receipt printers ---------- */
 
 const ESC = 0x1b;
-const GS = 0x1d;
 const RESET = [ESC, 0x40];
-const LEFT = [ESC, 0x61, 0];
 const CENTER = [ESC, 0x61, 1];
 const BOLD = [ESC, 0x45, 1];
 const NORMAL = [ESC, 0x45, 0];
-const BIG = [GS, 0x21, 0x11];
-const SMALL = [GS, 0x21, 0x00];
-/** Feeds the bill past the tear bar, then cuts. Printers without a cutter ignore the cut. */
-const END = [ESC, 0x64, 4, GS, 0x56, 0x42, 0x00];
+const END = [ESC, 0x64, 4, 0x1d, 0x56, 0x42, 0x00];
+
 
 const toBytes = (parts: (number[] | string)[]) =>
   Uint8Array.from(parts.flatMap((p) => (typeof p === 'string' ? Array.from(printable(p), (c) => c.charCodeAt(0)) : p)));
-
-export function billBytes(order: Order, shop: RestaurantDetails, paper: Paper): Uint8Array {
-  const width = charsOn(paper);
-  // The name is printed double size, so it is laid out on its own.
-  const body = receiptText(order, { ...shop, name: '' }, width, true).slice(1);
-  return toBytes([
-    RESET,
-    CENTER,
-    BIG,
-    BOLD,
-    `${shop.name}\n`,
-    SMALL,
-    NORMAL,
-    LEFT,
-    ...body.flatMap((l) => (/^TOTAL\b/.test(l) ? [BOLD, `${l}\n`, NORMAL] : [`${l}\n`])),
-    END,
-  ]);
-}
 
 async function send(address: string, data: Uint8Array) {
   if (!native) throw new Error('Bluetooth printing works in the Android app.');
@@ -110,23 +85,10 @@ export function validPrinterIp(ip: string) {
   const [a, b] = p.map(Number);
   return a === 10 || a === 192 && b === 168 || a === 172 && b >= 16 && b <= 31;
 }
-export async function printBillOn(address: string, order: Order, shop: RestaurantDetails, paper: Paper, transport?: 'bluetooth' | 'wifi') {
-  if (transport === 'wifi') {
-    if (!native?.printNetwork) throw new Error('Update the Android app to print over Wi-Fi.');
-    if (hasReceiptLogo(shop.name) && native.printNetworkWatermarkedBill) {
-      const lines = receiptText(order, { ...shop, name: '' }, charsOn(paper), true).slice(1);
-      await native.printNetworkWatermarkedBill(address, printable(shop.name), lines, receiptLogoRaster(), paper === 80 ? 576 : 384);
-    } else await native.printNetwork(address, billBytes(order, shop, paper));
-    return;
-  }
-  if (native && hasReceiptLogo(shop.name) && typeof native.printWatermarkedBill === 'function') {
-    const lines = receiptText(order, { ...shop, name: '' }, charsOn(paper), true).slice(1);
-    await native.printWatermarkedBill(address, printable(shop.name), lines, receiptLogoRaster(), paper === 80 ? 576 : 384);
-    return;
-  }
-  return send(address, billBytes(order, shop, paper));
+export async function printBillLayoutOn(address: string, layout: BillLayout, paper: Paper, transport?: 'bluetooth' | 'wifi') {
+  if (!native?.printFormattedBill) throw new Error('Use the print dialog or update the Android app to print this bill directly.');
+  await native.printFormattedBill(address, JSON.stringify(layout), paper === 80 ? 576 : 384, transport === 'wifi');
 }
-
 export function printTest(address: string, paper: Paper, transport?: 'bluetooth' | 'wifi') {
   const width = charsOn(paper);
   const line = `${'-'.repeat(width)}\n`;

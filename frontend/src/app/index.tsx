@@ -90,7 +90,7 @@ export default function HomeScreen() {
     ...(pages.staff ? [{ label: 'Staff', icon: 'people', onPress: () => router.push('/manage/staff') } as const] : []),
     { label: 'Printer', icon: 'printer', onPress: () => router.push('/manage/printer') },
     ...(pages.backup ? [{ label: 'Backup', icon: 'download', onPress: () => router.push('/manage/backup') } as const] : []),
-    ...(pages.settings ? [{ label: 'Settings', icon: 'settings', onPress: () => router.push('/manage/settings') } as const] : []),
+    ...(pages.settings ? [{ label: 'Admin', icon: 'settings', onPress: () => router.push('/manage/settings') } as const] : []),
     { label: 'Sign out', icon: 'logout', onPress: () => void askSignOut() },
   ];
 

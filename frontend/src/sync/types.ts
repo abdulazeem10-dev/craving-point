@@ -153,6 +153,11 @@ export interface ServerTableSetup {
 }
 
 export interface ServerBillSettings extends Extra {
+  format?: import('../print/billFormat').BillFormat;
+  /** Delivery and packaging charges (Admin → Charges). */
+  charges?: import('../print/printSettings').BillCharges;
+  /** Printing on or off, delivery copy and kitchen tickets (Admin → Printing). */
+  printing?: import('../print/printSettings').PrintSettings;
   shopName?: string;
   shopSub?: string;
   billTitle?: string;

@@ -3,7 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, TextInputProps } f
 import { useRouter } from 'expo-router';
 import { Fonts } from '../../theme';
 import { useThemeStore } from '../../store/themeStore';
-import { useBillSettings, DEFAULT_BILL_SETTINGS, type BillSettings } from '../../pos/billSettings';
+import { useBillSettings, useBillFormat, DEFAULT_BILL_SETTINGS, type BillSettings } from '../../pos/billSettings';
 import { usePos } from '../../pos/store';
 import { usePosTheme } from '../../pos/theme';
 import { Screen, Header, Card, PrimaryButton, SecondaryButton } from '../../pos/ui';
@@ -118,6 +118,7 @@ export default function AdminSettings() {
   const toggleTheme = useThemeStore((s) => s.toggle);
   const showToast = usePos((s) => s.showToast);
   const { settings, update, reset } = useBillSettings();
+  const look = useBillFormat().look;
   const [form, setForm] = useState<BillSettings>(settings);
   const set = (k: keyof BillSettings) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -139,24 +140,21 @@ export default function AdminSettings() {
     showToast('Bill settings reset to defaults');
   };
 
-  const mono = { fontFamily: 'monospace' as const };
-  const name = form.shopName.trim() || DEFAULT_BILL_SETTINGS.shopName;
-  const gst = form.billSubtitle.trim();
 
   return (
     <Screen>
       <Header title="Settings" subtitle="Bill, tables and printer options" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 30, gap: 12 }} keyboardShouldPersistTaps="handled">
         <Card>
-          <Text style={{ fontFamily: Fonts.bold, fontSize: 16, color: C.ink, marginBottom: 4 }}>Bill Settings</Text>
-          <Text style={{ fontFamily: Fonts.regular, fontSize: 12, color: C.muted, marginBottom: 14 }}>What prints at the top and bottom of every bill. Saved for the website too.</Text>
+          <Text style={{ fontFamily: Fonts.bold, fontSize: 16, color: C.ink, marginBottom: 4 }}>Bill header</Text>
+          <Text style={{ fontFamily: Fonts.regular, fontSize: 12, color: C.muted, marginBottom: 14 }}>Restaurant details shared with the website.</Text>
           <Field label="Restaurant name" value={form.shopName} onChangeText={set('shopName')} placeholder="e.g., CRAVING POINT .88" autoCapitalize="characters" />
           <Field
             label="Line under the name (optional)"
             value={form.shopSub}
             onChangeText={set('shopSub')}
             placeholder="e.g., CHINESE RESTAURANT · Ph 98765 43210"
-            hint="Type of restaurant, address or phone number"
+            hint="For example, Restaurant"
           />
           <Field
             label="GST number (optional)"
@@ -164,35 +162,19 @@ export default function AdminSettings() {
             onChangeText={set('billSubtitle')}
             placeholder="e.g., 27AAAAA0000A1Z5"
             autoCapitalize="characters"
-            hint={'Prints as "GST No: …". Leave empty to hide the line.'}
+            hint="Enable this under Bill format to print it."
           />
-          <Field
-            label="Bill title (optional)"
-            value={form.billTitle}
-            onChangeText={set('billTitle')}
-            placeholder="e.g., TAX INVOICE"
-            autoCapitalize="characters"
-            hint="Examples: TAX INVOICE, RECEIPT, BILL. Leave empty to hide it."
-          />
-          <Field label="Last line (optional)" value={form.footer} onChangeText={set('footer')} placeholder="e.g., Thank you, visit again!" />
-
-          <Text style={{ fontFamily: Fonts.semiBold, fontSize: 13, color: C.ink, marginBottom: 6 }}>Preview</Text>
-          <View style={{ backgroundColor: '#fff', borderColor: C.border, borderWidth: 1, borderRadius: 12, padding: 14, alignItems: 'center' }}>
-            <Text style={{ fontFamily: Fonts.bold, fontSize: 17, color: '#111', letterSpacing: 1, textAlign: 'center' }}>{name}</Text>
-            {form.shopSub.trim() ? <Text style={{ fontFamily: Fonts.regular, fontSize: 10, color: '#555', letterSpacing: 1, textAlign: 'center' }}>{form.shopSub.trim()}</Text> : null}
-            {form.billTitle.trim() ? <Text style={{ fontFamily: Fonts.bold, fontSize: 10.5, color: '#d92e2e', letterSpacing: 1, marginTop: 6 }}>{form.billTitle.trim()}</Text> : null}
-            {gst ? <Text style={{ fontFamily: Fonts.regular, fontSize: 9.5, color: '#666', marginTop: 2 }}>GST No: {gst}</Text> : null}
-            <View style={{ height: 1, alignSelf: 'stretch', backgroundColor: '#bbb', marginVertical: 8 }} />
-            <Text style={[mono, { fontSize: 11, color: '#333' }]}>Order #1 · 2 items · ₹240</Text>
-            {form.footer.trim() ? <Text style={{ fontFamily: Fonts.regular, fontSize: 10.5, color: '#555', marginTop: 8, textAlign: 'center' }}>{form.footer.trim()}</Text> : null}
-          </View>
-
+          <Field label="Address (optional)" value={form.addressLine} onChangeText={set('addressLine')} maxLength={120} />
+          <Field label="Phone number (optional)" value={form.phone} onChangeText={set('phone')} keyboardType="phone-pad" maxLength={30} />
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
             <SecondaryButton label="Reset to defaults" onPress={doReset} style={{ flex: 1 }} />
             <PrimaryButton label="Save settings" onPress={save} style={{ flex: 1 }} />
           </View>
         </Card>
 
+        <Card>
+          <SecondaryButton label={`Bill format · ${look}`} onPress={() => router.push('/admin/bill-format')} />
+        </Card>
         <TablesCard />
 
         <Card onPress={() => router.push('/printer-settings')}>
