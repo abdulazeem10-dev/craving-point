@@ -43,6 +43,7 @@ internal object BillRaster {
           if (mark.has("text")) {
             paint.textSize = mark.getDouble("size").toFloat()
             paint.typeface = fonts.getValue(mark.getInt("weight"))
+            paint.alpha = if (mark.has("opacity")) (mark.getDouble("opacity").coerceIn(0.0, 1.0) * 255).toInt() else 255
             paint.textAlign = when (mark.getString("anchor")) {
               "middle" -> Paint.Align.CENTER
               "end" -> Paint.Align.RIGHT
@@ -51,6 +52,7 @@ internal object BillRaster {
             if ((y + paint.descent()) * scale >= start && (y + paint.ascent()) * scale < start + rows) {
               canvas.drawText(mark.getString("text"), x, y, paint)
             }
+            paint.alpha = 255
           } else {
             val bottom = y + mark.getDouble("height").toFloat()
             if (bottom * scale >= start && y * scale < start + rows) {
@@ -64,7 +66,9 @@ internal object BillRaster {
           for (x in 0 until dots step 8) {
             var packed = 0
             for (bit in 0 until 8) {
-              if (Color.red(row[x + bit]) < 160) packed = packed or (0x80 shr bit)
+              val gray = Color.red(row[x + bit])
+              val watermarkDot = gray in 190..248 && (x + bit + (start + y) * 3) % 6 == 0
+              if (gray < 160 || watermarkDot) packed = packed or (0x80 shr bit)
             }
             output.write(packed)
           }

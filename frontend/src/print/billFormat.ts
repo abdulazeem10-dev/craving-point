@@ -162,7 +162,7 @@ export function wrap(value: string, size: number, maxWidth: number) {
 
 export type Anchor = 'start' | 'middle' | 'end';
 export type Mark =
-  | { text: string; x: number; y: number; size: number; weight: number; anchor: Anchor }
+  | { text: string; x: number; y: number; size: number; weight: number; anchor: Anchor; opacity?: number }
   | { x: number; y: number; width: number; height: number };
 export interface BillLayout { width: number; height: number; marks: Mark[] }
 
@@ -289,6 +289,18 @@ export function layoutBill(order: BillOrder, shop: BillShop, format: BillFormat,
   }
   rule(3, 1);
   rule(3, 1);
+  if (shop.name.trim()) {
+    const name = shop.name.trim().toUpperCase();
+    marks.unshift({
+      text: name,
+      x: width / 2,
+      y: Math.round(y * 0.56),
+      size: Math.max(8, Math.min(68, (content - 28) / Math.max(1, textWidth(name, 1)))),
+      weight: 900,
+      anchor: 'middle',
+      opacity: 0.12,
+    });
+  }
   return { width, height: Math.ceil(y + 2), marks };
 }
 
@@ -297,7 +309,7 @@ const escapeXml = (value: string) =>
 
 export function billSvg({ width, height, marks }: BillLayout) {
   const drawn = marks.map((mark) => 'text' in mark
-    ? `<text x="${mark.x}" y="${mark.y}" font-family="Arial, sans-serif" font-size="${mark.size}" font-weight="${mark.weight}" text-anchor="${mark.anchor}">${escapeXml(mark.text)}</text>`
+    ? `<text x="${mark.x}" y="${mark.y}" font-family="Arial, sans-serif" font-size="${mark.size}" font-weight="${mark.weight}" text-anchor="${mark.anchor}"${mark.opacity == null ? '' : ` opacity="${mark.opacity}"`}>${escapeXml(mark.text)}</text>`
     : `<rect x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}"/>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#fff"/>${drawn}</svg>`;
 }
