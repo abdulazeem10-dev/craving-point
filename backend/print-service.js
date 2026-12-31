@@ -1,4 +1,5 @@
 const net = require('net');
+const restaurantWatermark = require('./lib/restaurantWatermark');
 
 /**
  * ESC/POS Thermal Printer Service
@@ -168,6 +169,12 @@ class ThermalPrinterService {
           E.printFeed()
         ]);
       });
+    }
+
+    // ESC/POS text has no transparency; a sparse raster mark keeps the name faint on thermal paper.
+    const watermark = restaurantWatermark(restName || 'AL-FAROOQ');
+    if (watermark.length) {
+      buffer = Buffer.concat([buffer, E.printFeed(), E.align(1), watermark, E.align(0), E.printFeed()]);
     }
 
     // Total
