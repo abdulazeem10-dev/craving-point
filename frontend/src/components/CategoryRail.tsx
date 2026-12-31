@@ -68,6 +68,8 @@ const styles = themedStyles(() => ({
     gap: 4,
     paddingHorizontal: 4,
     paddingVertical: 8,
+    marginHorizontal: 6,
+    borderRadius: 14,
   },
   itemOn: {
     backgroundColor: colors.redTint,

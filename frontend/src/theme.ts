@@ -92,8 +92,8 @@ export const fonts = {
 } as const;
 
 export const radius = {
-  card: 12,
-  button: 10,
+  card: 18,
+  button: 14,
   pill: 999,
 } as const;
 

@@ -162,9 +162,13 @@ const styles = themedStyles(() => ({
   tile: {
     flex: 1,
     overflow: 'hidden',
+    borderRadius: 18,
   },
   tileArt: {
     height: 128,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    overflow: 'hidden',
     backgroundColor: colors.tile,
     alignItems: 'center',
     justifyContent: 'center',

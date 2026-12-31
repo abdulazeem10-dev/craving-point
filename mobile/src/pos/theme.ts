@@ -6,8 +6,8 @@ export const DARK = {
   ink: '#ffffff', muted: '#a8a8a8', zero: '#5a5a5a', green: '#22c55e', greenSoft: '#14301f', amber: '#f59e0b', overlay: 'rgba(0,0,0,0.7)',
 };
 export const LIGHT = {
-  bg: '#f0f0f0', card: '#ffffff', border: '#e5e3e0', red: '#d92e2e', redHover: '#c42525', redSoft: '#fdecec',
-  ink: '#1a1a1a', muted: '#78716c', zero: '#b5b0ab', green: '#16a34a', greenSoft: '#dcfce7', amber: '#d97706', overlay: 'rgba(0,0,0,0.5)',
+  bg: '#f1f1f1', card: '#ffffff', border: '#e5e5e5', red: '#d92e2e', redHover: '#c42525', redSoft: '#fdecec',
+  ink: '#1e1e1e', muted: '#6b6b6b', zero: '#a0a0a0', green: '#16a34a', greenSoft: '#dcfce7', amber: '#d97706', overlay: 'rgba(0,0,0,0.5)',
 };
 export type PosPalette = typeof DARK;
 

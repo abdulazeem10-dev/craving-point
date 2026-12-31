@@ -38,7 +38,7 @@ export function Header({ title, subtitle, right, onBack }: { title: string; subt
 
 export function Card({ children, style, onPress }: { children: ReactNode; style?: ViewStyle; onPress?: () => void }) {
   const C = usePosTheme();
-  const base: ViewStyle = { backgroundColor: C.card, borderColor: C.border, borderWidth: 1, borderRadius: 18, padding: 14 };
+  const base: ViewStyle = { backgroundColor: C.card, borderColor: C.border, borderWidth: 1, borderRadius: 22, padding: 16 };
   if (onPress) return <TouchableOpacity activeOpacity={0.9} onPress={onPress} style={[base, style]}>{children}</TouchableOpacity>;
   return <View style={[base, style]}>{children}</View>;
 }
@@ -138,7 +138,7 @@ const s = StyleSheet.create({
   iconBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: Fonts.bold, fontSize: 18 },
   sub: { fontFamily: Fonts.regular, fontSize: 12, marginTop: 1 },
-  btn: { borderRadius: 14, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  btn: { borderRadius: 16, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
   btnText: { fontFamily: Fonts.bold, fontSize: 15 },
   chip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, padding: 18, paddingBottom: 28, maxHeight: '88%' },
